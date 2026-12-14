@@ -170,7 +170,7 @@ namespace AnalysisITC.Core.Data
             return summary;
         }
 
-        bool IsPartiallyInvalidResult(GlobalSolution solution, ExperimentComparisonSummary comparison)
+        internal bool HasCoupledInputs(GlobalSolution solution)
         {
             var parameters = solution?.Model?.Parameters;
             var hasGlobalConstraints = parameters?.Constraints?.Any(con => con.Value != VariableConstraint.None) == true;
@@ -181,8 +181,28 @@ namespace AnalysisITC.Core.Data
             var temperatureDependenceEnabled = TemperatureDependenceEnabled
                 ?? solution.Model.TemperatureDependenceExposed;
 
-            return !requiresGlobalFitting
-                && !temperatureDependenceEnabled
+            return requiresGlobalFitting || temperatureDependenceEnabled;
+        }
+
+        internal void AttachToMembers(GlobalSolution solution)
+        {
+            if (SchemaVersion != CurrentSchemaVersion || Experiments == null) return;
+            var shared = Experiments.Count == 1 || HasCoupledInputs(solution);
+            foreach (var member in solution.Solutions)
+            {
+                var input = Experiments.FirstOrDefault(e => e?.ExperimentID == member?.Data?.UniqueID);
+                if (input == null || member == null) continue;
+                member.FitInputSnapshot = shared ? this : new AnalysisResultValiditySnapshot
+                {
+                    TemperatureDependenceEnabled = TemperatureDependenceEnabled,
+                    Experiments = { input }
+                };
+            }
+        }
+
+        bool IsPartiallyInvalidResult(GlobalSolution solution, ExperimentComparisonSummary comparison)
+        {
+            return !HasCoupledInputs(solution)
                 && !comparison.HasResultLevelInvalidity
                 && comparison.MemberCount > 1
                 && comparison.ModifiedMemberCount > 0
@@ -259,13 +279,15 @@ namespace AnalysisITC.Core.Data
         }
 
         public bool Compare(Model currentModel, List<string> reasons)
+            => Compare(currentModel.Data, currentModel, reasons);
+
+        internal bool Compare(ExperimentData data, Model currentModel, List<string> reasons)
         {
-            var data = currentModel.Data;
             var label = DisplayNameOrID;
             var offenses = new List<string>();
 
             if (AppliedDilutionMethod != data.AppliedDilutionMethod
-                || HeatMethod != data.HeatMethod || HeatMethod != currentModel.HeatMethod)
+                || HeatMethod != data.HeatMethod || (currentModel != null && HeatMethod != currentModel.HeatMethod))
                 offenses.Add("injection bookkeeping changed");
 
             if (!AnalysisResultValiditySnapshot.SameDouble(CellConcentration, data.CellConcentration.Value)
@@ -284,7 +306,10 @@ namespace AnalysisITC.Core.Data
             if (MeasuredTemperature.HasValue)
                 AddOffenseIfDifferent(offenses, MeasuredTemperature.Value, data.MeasuredTemperature, "temperature changed");
             var baselineChanged = Processing?.BaselineChangedComparedTo(ExperimentProcessingSnapshot.Capture(data)) ?? false;
-            CompareAttributes(Attributes, ExperimentAttributeSnapshot.Capture(data.Attributes, UsesCompetitorResult(currentModel)), offenses);
+            var usesCompetitor = currentModel == null
+                ? Attributes?.Any(a => a.Key == AttributeKey.CompetitorResult) == true
+                : UsesCompetitorResult(currentModel);
+            CompareAttributes(Attributes, ExperimentAttributeSnapshot.Capture(data.Attributes, usesCompetitor), offenses);
             CompareInjections(data, offenses, baselineChanged);
             CompareSegments(data, offenses);
 

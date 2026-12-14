@@ -185,6 +185,8 @@ static class FinalFigureModelSelectionTests
             Check(sharedBinding.YAxis.Max < 250000, "Shared Binding axes used another experiment's Null prediction");
             FinalFigureGraphView.UnifiedEnthalpyAxis = false;
 
+            FinalFigureWarningScopesAndConfirmation();
+
             Console.WriteLine("PASS: native Plotted model controls, macOS renderer for Binding/Null/unavailable and associated figures, captured exports and shared axes");
             return 0;
         }
@@ -224,6 +226,103 @@ static class FinalFigureModelSelectionTests
         }
         finally { CultureInfo.CurrentCulture = original; }
     }
+
+    static void FinalFigureWarningScopesAndConfirmation()
+    {
+        DataManager.Clear(DataClearMode.ResetSession);
+        var current = Experiment();
+        var active = Experiment();
+        active.Name = "Excluded";
+        active.Include = false;
+        var savedResult = new AnalysisResult(GlobalSolution.FromSingleExperimentSolver(new Solver { Model = current.Model }));
+        var savedMember = savedResult.Solution.Solutions.Single();
+        var activeResult = new AnalysisResult(GlobalSolution.FromSingleExperimentSolver(new Solver { Model = active.Model }));
+        var activeMember = activeResult.Solution.Solutions.Single();
+        current.Model.Solution = savedMember;
+        active.Model.Solution = activeMember;
+
+        // The fit snapshots predate this edit, so every displayed fit based on that evidence is stale.
+        current.MeasuredTemperature = 27;
+        active.MeasuredTemperature = 27;
+        DataManager.AddData(current);
+        DataManager.AddData(active);
+        DataManager.AddData(savedResult);
+        DataManager.SelectIndex(2);
+        DataManager.SelectResultSolution(savedMember);
+
+        Check(GetFitWarningFooterText(ExportDataSelection.SelectedData,
+                PublicationFigureModelSelection.BindingModel) == "Fit does not match current data",
+            "Current scope did not show the singular mismatch footer");
+        Check(GetFitWarningFooterText(ExportDataSelection.IncludedData,
+                PublicationFigureModelSelection.BindingModel) == "Fit does not match current data",
+            "Active scope did not use included attached fits");
+        Check(GetFitWarningFooterText(ExportDataSelection.AllData,
+                PublicationFigureModelSelection.BindingModel) == "Fits do not match current data",
+            "All scope did not count both mismatched attached fits");
+        Check(GetExportSources(ExportDataSelection.SelectedData,
+                PublicationFigureModelSelection.BindingModel).Single().Result == savedResult,
+            "Current scope did not retain the selected saved result owner");
+        Check(GetExportSources(ExportDataSelection.IncludedData,
+                PublicationFigureModelSelection.BindingModel).Single().Result == null,
+            "Active scope incorrectly used a highlighted saved result");
+        Check(GetFitWarningFooterText(ExportDataSelection.SelectedData,
+                PublicationFigureModelSelection.NullModel) == "Fit does not match current data",
+            "Switching the plotted model did not refresh the warning source");
+
+        var staleSources = new[]
+        {
+            new PublicationFigureSource(current, savedMember, savedResult,
+                modelSelection: PublicationFigureModelSelection.BindingModel),
+            new PublicationFigureSource(active, activeMember, activeResult,
+                modelSelection: PublicationFigureModelSelection.BindingModel),
+        };
+        var warning = new FinalFigureFitWarning();
+        var promptCount = 0;
+        var confirmMethod = typeof(FinalFigureGraphView).GetMethod("ConfirmFinalFigureFitWarning", InternalStatic,
+            null, new[] { typeof(FinalFigureFitWarning), typeof(IEnumerable<PublicationFigureSource>), typeof(Func<NSAlert, IntPtr>) }, null);
+        var cancel = (Func<NSAlert, IntPtr>)(alert =>
+        {
+            promptCount++;
+            Check(alert.AlertStyle == NSAlertStyle.Warning && alert.Buttons.Length == 2,
+                "Fit warning alert style or button count is incorrect");
+            Check(alert.Buttons[0].Title == FinalFigureFitWarning.Cancel
+                && alert.Buttons[1].Title == FinalFigureFitWarning.ExportAnyway,
+                "Fit warning default or confirmation button order is incorrect");
+            Check(alert.Buttons[0].ToolTip == FinalFigureFitWarning.CancelTooltip
+                && alert.Buttons[1].ToolTip == FinalFigureFitWarning.ExportAnywayTooltip,
+                "Fit warning action tooltips are incorrect");
+            Check(alert.Window.DefaultButtonCell.Handle == alert.Buttons[0].Cell.Handle,
+                "Cancel is not AppKit's default or Escape response");
+            return (IntPtr)(long)NSAlertButtonReturn.First;
+        });
+        Check(!(bool)confirmMethod.Invoke(null, new object[] { warning, staleSources, cancel })
+            && promptCount == 1, "Cancel did not stop the fit warning confirmation");
+        var exportAnyway = (Func<NSAlert, IntPtr>)(alert =>
+        {
+            promptCount++;
+            Check(alert.MessageText == "Fits Do Not Match Current Data"
+                && alert.InformativeText == "One or more fits do not match the current data. Export anyway?",
+                "Mixed batch warning did not use Core wording");
+            return (IntPtr)(long)NSAlertButtonReturn.Second;
+        });
+        Check((bool)confirmMethod.Invoke(null, new object[] { warning, staleSources, exportAnyway })
+            && promptCount == 2, "Export Anyway was not accepted after Cancel");
+        Check((bool)confirmMethod.Invoke(null, new object[] { warning, staleSources, cancel })
+            && promptCount == 2, "A confirmed mixed batch prompted again for the same members");
+        Check((bool)typeof(FinalFigureGraphView).GetMethod("HasExportableAssociatedFigureMembers", InternalStatic)
+                .Invoke(null, new object[] { savedResult }),
+            "A structurally available result member was hidden by its stale validity");
+
+        DataManager.Clear(DataClearMode.ResetSession);
+    }
+
+    static string GetFitWarningFooterText(ExportDataSelection selection, PublicationFigureModelSelection model)
+        => (string)typeof(FinalFigureGraphView).GetMethod("GetFitWarningFooterText", InternalStatic)
+            .Invoke(null, new object[] { selection, model });
+
+    static List<PublicationFigureSource> GetExportSources(ExportDataSelection selection, PublicationFigureModelSelection model)
+        => (List<PublicationFigureSource>)typeof(FinalFigureGraphView).GetMethod("GetExportSources", InternalStatic)
+            .Invoke(null, new object[] { selection, model });
 
     static void Controls()
     {
@@ -378,7 +477,7 @@ static class FinalFigureModelSelectionTests
         var method = typeof(FinalFigureGraphView).GetMethod("RunFigureBatchAfterConfirmation", InternalStatic);
         return (ExportOutcome)method.Invoke(null, new object[]
         {
-            targets, PublicationFigureModelSelection.NullModel, "Final figures", confirm, null
+            targets, PublicationFigureModelSelection.NullModel, "Final figures", confirm, null, null
         });
     }
 

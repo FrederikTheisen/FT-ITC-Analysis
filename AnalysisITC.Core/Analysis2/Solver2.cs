@@ -603,7 +603,11 @@ namespace AnalysisITC.Core.Analysis
             }
         }
 
-        public virtual SolverConvergence Solve()
+        public virtual SolverConvergence Solve() => SolveCore(captureInputs: true);
+
+        internal SolverConvergence SolveWithoutInputSnapshot() => SolveCore(captureInputs: false);
+
+        SolverConvergence SolveCore(bool captureInputs)
         {
             using var activity = ProcessingActivity.Begin();
             Operation = ProcessingActivity.Current;
@@ -635,6 +639,17 @@ namespace AnalysisITC.Core.Analysis
                         break;
                     default:
                         throw new NotImplementedException("Solver algorithm not implemented");
+                }
+
+                if (captureInputs && convergence != null && !convergence.Failed && !convergence.Stopped)
+                {
+                    if (this is Solver single && single.Solution != null)
+                        single.Solution.FitInputSnapshot = new AnalysisResultValiditySnapshot
+                        {
+                            Experiments = { ExperimentFitInputSnapshot.Capture(single.Model) }
+                        };
+                    else if (this is GlobalSolver joint)
+                        AnalysisResultValiditySnapshot.Capture(joint.Solution)?.AttachToMembers(joint.Solution);
                 }
 
                 // Capture the primary request before estimation, including intentional skips.
@@ -1333,7 +1348,7 @@ namespace AnalysisITC.Core.Analysis
                             Silent = true,
                         };
 
-                        var rconv = solver.Solve();
+                        var rconv = solver.SolveWithoutInputSnapshot();
                         // Only converged refits contribute to the bootstrap distribution.
                         // Limit-terminated best-so-far points are counted separately and
                         // reported as excluded warnings.
@@ -1426,7 +1441,7 @@ namespace AnalysisITC.Core.Analysis
                             Silent = true,
                         };
 
-                        var rconv = solver.Solve();
+                        var rconv = solver.SolveWithoutInputSnapshot();
                         if (rconv?.IsUsableForErrorEstimation == true)
                         {
                             solver.Model.Solution.BootstrapReplicateIndex = i;
@@ -1601,7 +1616,7 @@ namespace AnalysisITC.Core.Analysis
                             if (deferEstimation) solver.UncertaintyGate = _ => UncertaintyDecision.Defer;
                             else ConfigureProfileProgress(solver, mdl);
 
-                            var con = solver.Solve();
+                            var con = solver.SolveWithoutInputSnapshot();
                             solver.UncertaintyGate = null;
                             convergences.Add(con);
                             memberSolvers.Add((solver, mdl, con));
@@ -1702,6 +1717,8 @@ namespace AnalysisITC.Core.Analysis
                         finally { UncertaintyGate = null; }
                     }
 
+                    if (Model.ShouldFitIndividually && convergence?.Stopped != true && Model.Solution != null)
+                        AnalysisResultValiditySnapshot.Capture(Model.Solution)?.AttachToMembers(Model.Solution);
                     if (!comparisonCalculated && convergence?.Stopped != true && Model?.Solution != null)
                         CalculateNullComparison();
 
@@ -1938,7 +1955,7 @@ namespace AnalysisITC.Core.Analysis
                             Silent = true,
                         };
 
-                        var rconv = solver.Solve();
+                        var rconv = solver.SolveWithoutInputSnapshot();
                         // Only converged refits contribute to the bootstrap distribution.
                         // Limit-terminated best-so-far points are counted separately and
                         // reported as excluded warnings.
@@ -2018,7 +2035,7 @@ namespace AnalysisITC.Core.Analysis
                             Silent = true,
                         };
 
-                        var rconv = solver.Solve();
+                        var rconv = solver.SolveWithoutInputSnapshot();
                         if (rconv?.IsUsableForErrorEstimation == true)
                         {
                             var solution = new GlobalSolution(solver, rconv);

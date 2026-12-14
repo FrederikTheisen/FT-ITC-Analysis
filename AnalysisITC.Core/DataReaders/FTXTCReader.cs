@@ -674,6 +674,7 @@ namespace AnalysisITC.Core.DataReaders
                     foreach (var parameter in reportedParameters)
                         solution.Parameters.Add(parameter.Key, parameter.Value);
                     solution.ProfileLikelihoodRun = RestoreProfile(state.Profile);
+                    solution.FitInputSnapshot = state.FitInputSnapshot?.Restore();
                     solution.RestoreValidity(state.IsValid);
                     if (state.NullComparison.HasValue)
                     {

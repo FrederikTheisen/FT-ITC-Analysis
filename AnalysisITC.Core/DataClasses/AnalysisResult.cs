@@ -286,7 +286,7 @@ namespace AnalysisITC.Core.Data
             NullComparison = solution?.NullComparison;
             InitializeAssessmentState();
             RefreshInformationCriteria();
-            if (captureValiditySnapshot) ValiditySnapshot = AnalysisResultValiditySnapshot.Capture(solution);
+            if (captureValiditySnapshot) SetValiditySnapshot(AnalysisResultValiditySnapshot.Capture(solution));
             if (captureValiditySnapshot) OperatorName = CurrentOperator();
 
             //FileName = solution.Model.Solution.SolutionName;
@@ -308,6 +308,7 @@ namespace AnalysisITC.Core.Data
         public void SetValiditySnapshot(AnalysisResultValiditySnapshot snapshot)
         {
             ValiditySnapshot = snapshot;
+            snapshot?.AttachToMembers(Solution);
         }
 
         static string CurrentOperator() => (AppSettings.UserName ?? "").Trim();
@@ -523,7 +524,7 @@ namespace AnalysisITC.Core.Data
             }
             RefreshInformationCriteria();
             Date = DateTime.Now;
-            ValiditySnapshot = AnalysisResultValiditySnapshot.Capture(solution);
+            SetValiditySnapshot(AnalysisResultValiditySnapshot.Capture(solution));
 
             IsTemperatureDependenceEnabled = false;
             IsProtonationAnalysisEnabled = false;

@@ -527,6 +527,8 @@ namespace AnalysisITC.Core.Export
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public FtxtcProfileRunState Profile { get; set; }
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public FtxtcValidityState FitInputSnapshot { get; set; }
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public JsonElement? NullComparison { get; set; }
     }
 
@@ -1247,6 +1249,13 @@ namespace AnalysisITC.Core.Export
                 .Select(group => group.FirstOrDefault(solution => !solution.IsValid) ?? group.First())
                 .OrderBy(solution => solution.Guid, StringComparer.Ordinal)
                 .ToList();
+            var resultEvidenceSolutionIds = new HashSet<string>(resultList
+                .Where(result => result.ValiditySnapshot != null)
+                .SelectMany(result => result.Solution.Solutions.Select(solution =>
+                    (Solution: solution, Result: result)))
+                .Where(item => item.Result.ValiditySnapshot.Experiments.Any(snapshot =>
+                    string.Equals(snapshot.ExperimentID, item.Solution.Data.UniqueID, StringComparison.Ordinal)))
+                .Select(item => item.Solution.Guid), StringComparer.Ordinal);
 
             ValidateRootIds(experimentList, solutions, resultList, reportList);
             project.ContentOrder = CaptureContentOrder(experimentList, resultList, contentOrder);
@@ -1281,7 +1290,8 @@ namespace AnalysisITC.Core.Export
                 var prefix = $"solutions/{index:D6}";
                 var metadataPath = prefix + "/solution.json";
                 string bootstrapPath = null;
-                entries.Add(metadataPath, ("application/json", FTXTCFormat.JsonBytes(CaptureSolution(solution))));
+                entries.Add(metadataPath, ("application/json", FTXTCFormat.JsonBytes(CaptureSolution(solution,
+                    includeFitInputSnapshot: !resultEvidenceSolutionIds.Contains(solution.Guid)))));
                 if (solution.BootstrapSolutions.Count > 0)
                 {
                     bootstrapPath = prefix + "/bootstrap.json";
@@ -1588,7 +1598,8 @@ namespace AnalysisITC.Core.Export
             return state;
         }
 
-        static FtxtcSolutionState CaptureSolution(SolutionInterface solution, bool includeNullComparison = true)
+        static FtxtcSolutionState CaptureSolution(SolutionInterface solution, bool includeNullComparison = true,
+            bool includeFitInputSnapshot = true)
         {
             if (solution.IsValid && solution.Model.HeatMethod != solution.Data.HeatMethod)
                 throw new InvalidDataException("A valid solution must use its experiment's heat-bookkeeping method.");
@@ -1626,6 +1637,9 @@ namespace AnalysisITC.Core.Export
                 ParameterBoundaryHit = solution.ParameterBoundaryHit,
                 IsValid = solution.IsValid,
                 Profile = CaptureProfile(solution.ProfileLikelihoodRun),
+                FitInputSnapshot = includeFitInputSnapshot
+                    ? FtxtcValidityState.Capture(solution.FitInputSnapshot)
+                    : null,
                 NullComparison = includeNullComparison ? CaptureNullComparisonElement(solution.NullComparison) : null,
             };
         }
@@ -1866,7 +1880,8 @@ namespace AnalysisITC.Core.Export
                         solution.Data.UniqueID == member.ExperimentId);
                     // Restored Null solutions point back to this comparison. Store their fit state
                     // without recursively capturing the enclosing evidence again.
-                    var persistedSolution = nullSolution == null ? null : CaptureSolution(nullSolution, includeNullComparison: false);
+                    var persistedSolution = nullSolution == null ? null : CaptureSolution(nullSolution,
+                        includeNullComparison: false, includeFitInputSnapshot: false);
                     if (persistedSolution?.FittedParameters != null)
                     {
                         var offsetState = persistedSolution.FittedParameters.FirstOrDefault(parameter =>

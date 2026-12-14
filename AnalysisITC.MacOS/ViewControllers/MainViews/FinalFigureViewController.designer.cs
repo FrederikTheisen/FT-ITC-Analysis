@@ -251,6 +251,9 @@ namespace AnalysisITC
 		[Outlet]
 		AppKit.NSTextField PublishSummaryLabel { get; set; }
 
+        [Outlet]
+        AppKit.NSTextField PublishFitWarningLabel { get; set; }
+
 		[Action ("AttributeOptionAction:")]
 		partial void AttributeOptionAction (Foundation.NSObject sender);
 
@@ -645,6 +648,11 @@ namespace AnalysisITC
 			if (PublishSummaryLabel != null) {
 				PublishSummaryLabel.Dispose ();
 				PublishSummaryLabel = null;
+			}
+
+			if (PublishFitWarningLabel != null) {
+				PublishFitWarningLabel.Dispose ();
+				PublishFitWarningLabel = null;
 			}
 		}
 	}

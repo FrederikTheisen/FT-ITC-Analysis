@@ -600,6 +600,14 @@ public sealed class AnalysisResultUpdaterTests : IDisposable
         Assert.False(convergence.Failed);
         Assert.False(convergence.Stopped);
         Assert.NotNull(ReducedChiSquarePresentation.ForResult(result));
+        var updated = result.Solution.Solutions.First();
+        var attached = new PublicationFigureSource(updated.Data, updated.Data.Solution,
+            modelSelection: PublicationFigureModelSelection.BindingModel);
+        Assert.False(FinalFigureFitWarning.HasMismatch(attached));
+        updated.Data.CellVolume *= 1.1;
+        Assert.True(FinalFigureFitWarning.HasMismatch(attached));
+        Assert.True(FinalFigureFitWarning.HasMismatch(new PublicationFigureSource(updated.Data, updated, result,
+            modelSelection: PublicationFigureModelSelection.BindingModel)));
     }
 
     [Fact]

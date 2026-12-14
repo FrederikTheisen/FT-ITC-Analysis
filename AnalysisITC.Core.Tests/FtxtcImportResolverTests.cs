@@ -289,6 +289,50 @@ public sealed class FtxtcImportResolverTests : IDisposable
     }
 
     [Fact]
+    public async Task CopyRemapsStandaloneSolutionFitInputSnapshotReferences()
+    {
+        var source = Result(Prepared());
+        var buffer = Prepared().Data;
+        var targetModel = Prepared("competitive");
+        targetModel.Data.SetBufferSubtraction(buffer, BufferSubtractionMethod.MatchedInjection, notify: false);
+        var competitor = ExperimentAttribute.CompetitorResultReference(source.UniqueID);
+        competitor.SourceSolutionId = source.Solution.UniqueID;
+        competitor.CapturedAffinity = new FloatWithError(2e-6);
+        competitor.CapturedEnthalpy = new FloatWithError(-32000);
+        targetModel.Data.Attributes.Add(competitor);
+        targetModel.ModelOptions[AttributeKey.PreboundLigandAffinity].BoolValue = true;
+        var target = Result(targetModel);
+        target.SetValiditySnapshot(null);
+        targetModel.Solution.FitInputSnapshot = new AnalysisResultValiditySnapshot
+        {
+            Experiments = new() { ExperimentFitInputSnapshot.Capture(targetModel) },
+        };
+        var path = await Save("standalone-fit-snapshot", new[] { source, target }, new[] { buffer });
+        await DataReader.ReadPathsAsync(new[] { path });
+        prompt.Action = FtxtcDuplicateAction.ImportCopies;
+        await DataReader.ReadPathsAsync(new[] { path });
+
+        var copiedSource = DataManager.Results[2];
+        var copiedTarget = DataManager.Results[3];
+        var copiedMember = Assert.Single(copiedTarget.Solution.Solutions);
+        var copiedSnapshot = Assert.Single(copiedMember.FitInputSnapshot.Experiments);
+        Assert.Equal(copiedMember.Data.UniqueID, copiedSnapshot.ExperimentID);
+        Assert.Equal(copiedSource.UniqueID,
+            copiedSnapshot.Attributes.Single(attribute => attribute.Key == AttributeKey.CompetitorResult).StringValue);
+        Assert.Equal(copiedSource.Solution.UniqueID,
+            copiedSnapshot.Attributes.Single(attribute => attribute.Key == AttributeKey.CompetitorResult).SourceSolutionId);
+        Assert.Equal(copiedMember.Data.ReferenceExperiment.UniqueID,
+            copiedSnapshot.Attributes.Single(attribute => attribute.Key == AttributeKey.BufferSubtraction).StringValue);
+
+        var reopened = await Strict(await SaveCurrent("standalone-fit-snapshot-copy"));
+        var reopenedTarget = reopened.OfType<AnalysisResult>().Single(item => item.UniqueID == copiedTarget.UniqueID);
+        var reopenedSnapshot = Assert.Single(Assert.Single(reopenedTarget.Solution.Solutions).FitInputSnapshot.Experiments);
+        Assert.Equal(copiedMember.Data.UniqueID, reopenedSnapshot.ExperimentID);
+        Assert.Equal(copiedSource.UniqueID,
+            reopenedSnapshot.Attributes.Single(attribute => attribute.Key == AttributeKey.CompetitorResult).StringValue);
+    }
+
+    [Fact]
     public async Task CopyPreservesInterpretationProvenanceAndReevaluatesFreshness()
     {
         var result = Result(Prepared());

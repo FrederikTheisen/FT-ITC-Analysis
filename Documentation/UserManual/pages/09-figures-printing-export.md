@@ -37,6 +37,10 @@ For **Active** and **All**, choose a parent folder and the app creates or reuses
 
 The result-list command **Export Associated Final Figures...** writes one final-figure PDF per member experiment using that result's saved fits and the current **Plotted model** choice. Choose a parent folder; the app creates or reuses a subfolder named after the result. It is available for a result with exportable solutions. See [Results and advanced analyses](08-results-advanced-analysis.md) for result validity and stored member-solution behavior.
 
+A red warning in **Final Figure** means that a selected fit no longer matches the current data. For example, you may have excluded an injection after fitting. To clear the warning, restore the original inputs, refit the experiment or update the saved result.
+
+Before exporting PDFs, including **Export Associated Final Figures...**, you can **Cancel** to review the mismatch or choose **Export Anyway** to use the existing fits for the whole selection. The warning stays out of the PDFs. Older projects may lack the original fit inputs needed for this check.
+
 All figure batches use experiment names for their PDF filenames. When names in the same batch would collide, numeric suffixes such as `Experiment (2).pdf` keep them distinct. If any destination PDFs already exist, the app asks once before replacing them; **Cancel** stops the entire export without writing files. Repeating an export replaces the approved PDFs rather than creating additional suffixed copies.
 
 Final Figure preview, PDF export, and printing use the same selected model. Associated and batch exports also use this choice.

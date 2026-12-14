@@ -786,7 +786,7 @@ namespace AnalysisITC.Core.Processing
             solver.CanReportAnalysisStepFinished = false;
             solver.ErrorEstimationMethod = ErrorEstimationMethod.None;
             solver.UseErrorWeightedFitting = false;
-            return solver.Solve();
+            return solver.SolveWithoutInputSnapshot();
         }
 
         static double ParameterValue(Model model, ParameterType key)

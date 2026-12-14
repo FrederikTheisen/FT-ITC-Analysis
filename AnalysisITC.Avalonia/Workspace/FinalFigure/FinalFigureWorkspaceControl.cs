@@ -19,6 +19,7 @@ using Avalonia.VisualTree;
 using SkiaSharp;
 
 using AnalysisITC.Avalonia.Controls;
+using AnalysisITC.Avalonia.Dialogs;
 using AnalysisITC.Avalonia.Drawing;
 using AnalysisITC.Avalonia.Styling;
 using AnalysisITC.Avalonia.Workspace;
@@ -65,6 +66,7 @@ namespace AnalysisITC.Avalonia.FinalFigure
         const double PreviewRenderScale = 4.0;
 
         readonly SkiaFigureRenderer renderer = new SkiaFigureRenderer();
+        readonly FinalFigureFitMonitor fitMonitor;
         readonly Border previewHost = new Border();
         readonly Image image = new Image
         {
@@ -72,6 +74,12 @@ namespace AnalysisITC.Avalonia.FinalFigure
         };
         readonly TextBlock statusText = Text();
         readonly TextBlock exportSummaryText = Text();
+        readonly TextBlock fitWarningText = new TextBlock
+        {
+            Margin = new Thickness(0, 1),
+            VerticalAlignment = VerticalAlignment.Center,
+            TextWrapping = TextWrapping.Wrap
+        };
 
         readonly SegmentedSelector exportSelectionSelector = new SegmentedSelector(new[] { "Selected", "Active", "All" }, 0)
         {
@@ -171,9 +179,11 @@ namespace AnalysisITC.Avalonia.FinalFigure
         internal CheckBox SharedEnthalpyAxisForTesting => sharedEnthalpyAxisCheck;
         internal CheckBox ExcludedPointsForTesting => excludedCheck;
         internal string PreviewCacheKeyForTesting => cacheKey ?? "";
+        internal string FitWarningTextForTesting => fitWarningText.Text ?? "";
 
         public FinalFigureWorkspaceControl()
         {
+            fitMonitor = new FinalFigureFitMonitor(() => Dispatcher.UIThread.Post(RefreshExportSummary));
             RenderOptions.SetBitmapInterpolationMode(image, BitmapInterpolationMode.HighQuality);
             ToolTip.SetTip(uncertaintyCombo, UncertaintyDisplayPresentation.StyleTooltip);
             BuildLayout();
@@ -286,6 +296,7 @@ namespace AnalysisITC.Avalonia.FinalFigure
 
             DataManager.DataDidChange += OnExportDataChanged;
             DataManager.DataInclusionDidChange += OnExportDataChanged;
+            fitMonitor.Observe(DataManager.Data);
             AppSettings.SettingsDidUpdate += OnSettingsDidUpdate;
             RefreshExportSummary();
 
@@ -298,6 +309,7 @@ namespace AnalysisITC.Avalonia.FinalFigure
             isAttached = false;
             DataManager.DataDidChange -= OnExportDataChanged;
             DataManager.DataInclusionDidChange -= OnExportDataChanged;
+            fitMonitor.Dispose();
             AppSettings.SettingsDidUpdate -= OnSettingsDidUpdate;
             ClearBitmap();
             base.OnDetachedFromVisualTree(e);
@@ -343,6 +355,8 @@ namespace AnalysisITC.Avalonia.FinalFigure
             exportButton.HorizontalAlignment = HorizontalAlignment.Stretch;
             exportButton.Classes.Add("accent");
             ToolTip.SetTip(exportSelectionSelector, "Choose which experiments to include in the final figure export");
+            AppTheme.Bind(fitWarningText, TextBlock.ForegroundProperty, AppTheme.StatusError);
+            fitWarningText.IsVisible = false;
             ToolTip.SetTip(energyUnitSelector, FinalFigureModelPresentation.EnergyUnitTooltip);
 
             image.Stretch = Stretch.Fill;
@@ -372,6 +386,7 @@ namespace AnalysisITC.Avalonia.FinalFigure
             exportFooter.HorizontalAlignment = HorizontalAlignment.Stretch;
             exportSummaryText.HorizontalAlignment = HorizontalAlignment.Stretch;
             exportFooter.Children.Add(exportSummaryText);
+            exportFooter.Children.Add(fitWarningText);
             exportFooter.Children.Add(exportSelectionSelector);
             exportFooter.Children.Add(exportButton);
 
@@ -512,6 +527,7 @@ namespace AnalysisITC.Avalonia.FinalFigure
             {
                 FinalFigureModelPresentation.Selection = FinalFigureModelPresentation.FromSelectionIndex(plottedModelSelector.SelectedIndex);
                 UpdateModelControls();
+                RefreshExportSummary();
                 RefreshPreview(force: true);
             };
             previewHost.SizeChanged += (_, _) => RefreshPreview();
@@ -1120,36 +1136,7 @@ namespace AnalysisITC.Avalonia.FinalFigure
                 return;
             }
 
-            var experiment = figureExperiment;
-
-            var storage = SaveFilePickerForTesting == null
-                ? RequireExportStorageProvider(owner, selectFolder: false)
-                : null;
-
-            var pickerOptions = new FilePickerSaveOptions
-            {
-                Title = "Export Final Figure",
-                SuggestedFileName = SanitizeFileName(experiment.Name) + ".pdf",
-                FileTypeChoices = new[]
-                {
-                    new FilePickerFileType("PDF figure") { Patterns = new[] { "*.pdf" } },
-                    FilePickerFileTypes.All
-                }
-            };
-            var file = SaveFilePickerForTesting != null
-                ? await SaveFilePickerForTesting(pickerOptions)
-                : await storage!.SaveFilePickerAsync(pickerOptions);
-
-            var selectedPath = file == null ? null : GetLocalPath(file);
-            if (string.IsNullOrWhiteSpace(selectedPath)) return;
-            var path = selectedPath!;
-            if (!path.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase)) path += ".pdf";
-            var approved = ExportBatchWriter.CaptureExistingPaths(new[] { path });
-            if (!string.Equals(selectedPath, path, StringComparison.Ordinal) && approved.Contains(path) &&
-                !PlatformServices.ExportPromptService.ConfirmOverwrite(new[] { path }))
-                return;
-
-            WriteSingleFigure(experiment, path, selection, approved);
+            await ExportSingleFigureAsync(figureExperiment, owner, requireStorage: true);
         }
 
         public async Task ExportCurrentPdfAsync()
@@ -1165,7 +1152,7 @@ namespace AnalysisITC.Avalonia.FinalFigure
                 return;
             }
 
-            await ExportSingleFigureAsync(figureExperiment);
+            await ExportSingleFigureAsync(figureExperiment, TopLevel.GetTopLevel(this), requireStorage: false);
         }
 
         public async Task ExportActivePdfAsync()
@@ -1213,6 +1200,7 @@ namespace AnalysisITC.Avalonia.FinalFigure
 
         void OnExportDataChanged(object? sender, ExperimentData? experiment)
         {
+            fitMonitor.Observe(DataManager.Data);
             Dispatcher.UIThread.Post(() =>
             {
                 RefreshExportSummary();
@@ -1229,29 +1217,32 @@ namespace AnalysisITC.Avalonia.FinalFigure
                 1 => "1 figure selected for export",
                 _ => $"{count:N0} figures selected for export"
             };
+            fitWarningText.Text = FinalFigureFitWarning.FooterText(GetSelectedExportExperiments()
+                .Select(experiment => CreateFigureSource(experiment, FinalFigureModelPresentation.Selection)));
+            fitWarningText.IsVisible = !string.IsNullOrEmpty(fitWarningText.Text);
         }
 
-        int GetExportSelectionCount()
+        IEnumerable<ExperimentData> GetSelectedExportExperiments() => (ExportDataSelection)exportSelectionSelector.SelectedIndex switch
         {
-            IEnumerable<ExperimentData> experiments = (ExportDataSelection)exportSelectionSelector.SelectedIndex switch
-            {
-                ExportDataSelection.SelectedData => figureExperiment == null
-                    ? Enumerable.Empty<ExperimentData>()
-                    : new[] { figureExperiment },
-                ExportDataSelection.IncludedData => DataManager.Data.Where(experiment => experiment.Include),
-                ExportDataSelection.AllData => DataManager.Data,
-                _ => Enumerable.Empty<ExperimentData>()
-            };
+            ExportDataSelection.SelectedData => figureExperiment == null ? Enumerable.Empty<ExperimentData>() : new[] { figureExperiment },
+            ExportDataSelection.IncludedData => DataManager.Data.Where(experiment => experiment.Include),
+            ExportDataSelection.AllData => DataManager.Data,
+            _ => Enumerable.Empty<ExperimentData>()
+        };
 
-            return experiments
+        int GetExportSelectionCount() => GetSelectedExportExperiments()
                 .GroupBy(experiment => experiment.UniqueID)
                 .Count();
-        }
 
-        async Task ExportSingleFigureAsync(ExperimentData experiment)
+        async Task ExportSingleFigureAsync(ExperimentData experiment, TopLevel? owner, bool requireStorage)
         {
             var selection = FinalFigureModelPresentation.Selection;
-            var storage = TopLevel.GetTopLevel(this)?.StorageProvider;
+            var warning = new FinalFigureFitWarning();
+            if (!ConfirmFitWarning(warning, new[] { CreateFigureSource(experiment, selection) }, owner)) return;
+
+            var storage = SaveFilePickerForTesting != null ? null
+                : requireStorage ? RequireExportStorageProvider(owner, selectFolder: false)
+                : owner?.StorageProvider;
             if (storage == null && SaveFilePickerForTesting == null) return;
 
             var pickerOptions = new FilePickerSaveOptions
@@ -1272,11 +1263,11 @@ namespace AnalysisITC.Avalonia.FinalFigure
             if (string.IsNullOrWhiteSpace(selectedPath)) return;
             var path = selectedPath!;
             if (!path.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase)) path += ".pdf";
+            if (!ConfirmFitWarning(warning, new[] { CreateFigureSource(experiment, selection) }, owner)) return;
             var approved = ExportBatchWriter.CaptureExistingPaths(new[] { path });
             if (!string.Equals(selectedPath, path, StringComparison.Ordinal) && approved.Contains(path) &&
                 !PlatformServices.ExportPromptService.ConfirmOverwrite(new[] { path }))
                 return;
-
             WriteSingleFigure(experiment, path, selection, approved);
         }
 
@@ -1295,7 +1286,12 @@ namespace AnalysisITC.Avalonia.FinalFigure
                 return;
             }
 
-            var storage = TopLevel.GetTopLevel(this)?.StorageProvider;
+            var warning = new FinalFigureFitWarning();
+            var sources = exportable.Select(experiment => CreateFigureSource(experiment, selection)).ToArray();
+            var owner = TopLevel.GetTopLevel(this);
+            if (!ConfirmFitWarning(warning, sources, owner)) return;
+
+            var storage = owner?.StorageProvider;
             if (storage == null) return;
 
             var folders = await storage.OpenFolderPickerAsync(new FolderPickerOpenOptions
@@ -1310,7 +1306,7 @@ namespace AnalysisITC.Avalonia.FinalFigure
             var projectFolderName = GetProjectFolderName();
             var projectFolderPath = Path.Combine(folderPath, projectFolderName);
 
-            ExportFigureBatch(exportable, projectFolderPath, selection, projectFolderName);
+            ExportFigureBatch(exportable, projectFolderPath, selection, projectFolderName, warning, owner);
         }
 
         async Task ExportResultFiguresAsync(AnalysisResult result, TopLevel? owner)
@@ -1324,6 +1320,10 @@ namespace AnalysisITC.Avalonia.FinalFigure
                 return;
             }
 
+            var warning = new FinalFigureFitWarning();
+            var sources = CreateResultFigureSources(result, experiments, selection).ToArray();
+            if (!ConfirmFitWarning(warning, sources, owner)) return;
+
             var storage = RequireExportStorageProvider(owner, selectFolder: true);
 
             var folders = await storage.OpenFolderPickerAsync(new FolderPickerOpenOptions
@@ -1335,11 +1335,11 @@ namespace AnalysisITC.Avalonia.FinalFigure
             var folderPath = folders.FirstOrDefault()?.TryGetLocalPath();
             if (string.IsNullOrWhiteSpace(folderPath)) return;
 
-            ExportResultFiguresToFolder(result, experiments, folderPath, selection);
+            ExportResultFiguresToFolder(result, experiments, folderPath, selection, warning, owner);
         }
 
         internal int ExportResultFiguresToFolder(AnalysisResult result, IReadOnlyList<ExperimentData> experiments,
-            string folderPath, PublicationFigureModelSelection selection)
+            string folderPath, PublicationFigureModelSelection selection, FinalFigureFitWarning? fitWarning = null, TopLevel? owner = null)
         {
             var resultFolderName = FigureExportPlanner.SanitizeFileName(result.Name) ?? "Analysis Result";
             var resultFolderPath = Path.Combine(folderPath, resultFolderName);
@@ -1354,6 +1354,9 @@ namespace AnalysisITC.Avalonia.FinalFigure
                     throw new InvalidOperationException($"No fitted model is available for {target.Experiment.Name} in this analysis result.");
                 return (Target: target, Solution: solution);
             }).ToArray();
+            fitWarning ??= new FinalFigureFitWarning();
+            var sources = members.Select(member => CreateFigureSource(member.Target.Experiment, selection, result, member.Solution)).ToArray();
+            if (!ConfirmFitWarning(fitWarning, sources, owner ?? TopLevel.GetTopLevel(this))) return 0;
             var paths = members.Select(member => member.Target.Path).ToArray();
             var approved = ExportBatchWriter.CaptureExistingPaths(paths);
             if (!PlatformServices.ExportPromptService.ConfirmOverwrite(paths)) return 0;
@@ -1409,10 +1412,14 @@ namespace AnalysisITC.Avalonia.FinalFigure
         }
 
         internal int ExportFigureBatch(IEnumerable<ExperimentData> experiments, string folderPath,
-            PublicationFigureModelSelection selection, string? statusFolderName = null)
+            PublicationFigureModelSelection selection, string? statusFolderName = null,
+            FinalFigureFitWarning? fitWarning = null, TopLevel? owner = null)
         {
             var targets = FigureExportPlanner.CreateTargets(experiments, folderPath);
             if (targets.Count == 0) return 0;
+
+            fitWarning ??= new FinalFigureFitWarning();
+            if (!ConfirmFitWarning(fitWarning, targets.Select(target => CreateFigureSource(target.Experiment, selection)), owner ?? TopLevel.GetTopLevel(this))) return 0;
 
             var paths = targets.Select(target => target.Path).ToArray();
             var approved = ExportBatchWriter.CaptureExistingPaths(paths);
@@ -1431,6 +1438,26 @@ namespace AnalysisITC.Avalonia.FinalFigure
             var folderDescription = string.IsNullOrWhiteSpace(statusFolderName) ? Path.GetFileName(folderPath) : statusFolderName;
             StatusChanged?.Invoke(this, $"{paths.Length} final figure{(paths.Length == 1 ? "" : "s")} exported to {folderDescription}");
             return paths.Length;
+        }
+
+        static IEnumerable<PublicationFigureSource> CreateResultFigureSources(AnalysisResult result,
+            IEnumerable<ExperimentData> experiments, PublicationFigureModelSelection selection)
+        {
+            foreach (var experiment in experiments)
+            {
+                var member = result.Solution.Solutions.FirstOrDefault(candidate => ReferenceEquals(candidate?.Data, experiment));
+                if (member?.Model != null)
+                    yield return CreateFigureSource(experiment, selection, result, member);
+            }
+        }
+
+        static bool ConfirmFitWarning(FinalFigureFitWarning warning, IEnumerable<PublicationFigureSource> sources, TopLevel? owner)
+        {
+            return warning.Confirm(sources, (title, message) =>
+            {
+                if (owner is not Window window) return false;
+                return ConfirmationDialogWindow.ConfirmFitMismatchModal(window, title, message);
+            });
         }
 
         async Task RunExportActionAsync(string description, Func<Task> action)
@@ -1519,18 +1546,6 @@ namespace AnalysisITC.Avalonia.FinalFigure
         static int StepperIntValue(NumericUpDown stepper, int fallback)
         {
             return stepper.Value.HasValue ? decimal.ToInt32(stepper.Value.Value) : fallback;
-        }
-
-        sealed class FigureExportTarget
-        {
-            public FigureExportTarget(ExperimentData experiment, string path)
-            {
-                Experiment = experiment;
-                Path = path;
-            }
-
-            public ExperimentData Experiment { get; }
-            public string Path { get; }
         }
 
         sealed class SharedAxisDocument

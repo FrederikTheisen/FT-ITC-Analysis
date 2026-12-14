@@ -669,7 +669,7 @@ namespace AnalysisITC.Core.Analysis
                     var solver = new GlobalSolver { Model = candidate, SolverAlgorithm = algorithm, ErrorEstimationMethod = ErrorEstimationMethod.None,
                         UseErrorWeightedFitting = weighted, MaxOptimizerIterations = maxIterations, SolverToleranceModifier = toleranceModifier,
                         CanCreateAnalysisResult = false, EnableSolverDiagnostics = false, Silent = true };
-                    if (candidate.NumberOfParameters > 0) { attempted++; var conv = solver.Solve(); if (conv?.IsUsableForErrorEstimation != true) return new Candidate { OptimizerFailure = true }; }
+                    if (candidate.NumberOfParameters > 0) { attempted++; var conv = solver.SolveWithoutInputSnapshot(); if (conv?.IsUsableForErrorEstimation != true) return new Candidate { OptimizerFailure = true }; }
                     var eval = GaussianLikelihoodEvaluator.Evaluate(candidate, weighted ? GaussianLikelihoodMode.EstimatedWeightedVariance : GaussianLikelihoodMode.EstimatedCommonVariance);
                     var objective = weighted ? eval.StandardizedResidualSumOfSquares : eval.RawResidualSumOfSquares;
                     return new Candidate { Usable = eval.IsLikelihoodAvailable || (eval.HasFiniteResidualStatistics && FWEMath.IsFinite(objective) && objective >= 0), NonFinite = !eval.HasFiniteResidualStatistics, Objective = objective, ObservationCount = eval.ObservationCount, NuisanceValues = CaptureValues(candidate) };
@@ -687,7 +687,7 @@ namespace AnalysisITC.Core.Analysis
                     var solver = new Solver { Model = candidate, SolverAlgorithm = algorithm, ErrorEstimationMethod = ErrorEstimationMethod.None,
                         UseErrorWeightedFitting = weighted, MaxOptimizerIterations = maxIterations, SolverToleranceModifier = toleranceModifier,
                         CanCreateAnalysisResult = false, EnableSolverDiagnostics = false, Silent = true };
-                    if (candidate.NumberOfParameters > 0) { attempted++; var conv = solver.Solve(); if (conv?.IsUsableForErrorEstimation != true) return new Candidate { OptimizerFailure = true }; }
+                    if (candidate.NumberOfParameters > 0) { attempted++; var conv = solver.SolveWithoutInputSnapshot(); if (conv?.IsUsableForErrorEstimation != true) return new Candidate { OptimizerFailure = true }; }
                     var eval = GaussianLikelihoodEvaluator.Evaluate(candidate, weighted ? GaussianLikelihoodMode.EstimatedWeightedVariance : GaussianLikelihoodMode.EstimatedCommonVariance);
                     var objective = weighted ? eval.StandardizedResidualSumOfSquares : eval.RawResidualSumOfSquares;
                     return new Candidate { Usable = eval.IsLikelihoodAvailable || (eval.HasFiniteResidualStatistics && FWEMath.IsFinite(objective) && objective >= 0), NonFinite = !eval.HasFiniteResidualStatistics, Objective = objective, ObservationCount = eval.ObservationCount, NuisanceValues = CaptureValues(candidate) };

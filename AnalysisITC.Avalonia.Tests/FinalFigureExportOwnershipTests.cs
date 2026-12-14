@@ -7,10 +7,13 @@ using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Platform;
+using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Avalonia.Themes.Fluent;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using AnalysisITC.Avalonia.FinalFigure;
+using AnalysisITC.Avalonia.Dialogs;
 using AnalysisITC.Core.Analysis;
 using AnalysisITC.Core.Analysis.Models;
 using AnalysisITC.Core.Application;
@@ -26,6 +29,119 @@ namespace AnalysisITC.Avalonia.Tests;
 [Collection("Avalonia UI")]
 public sealed class FinalFigureExportOwnershipTests
 {
+    [AvaloniaFact]
+    public void MismatchedAssociatedExportRequiresConfirmationBeforePicker()
+    {
+        using var test = new Fixture(0);
+        test.Result.Solution.Solutions[0].Data.MeasuredTemperature += 10;
+        Assert.False(test.Result.ValidityReport.IsValid);
+        test.Picker.Cancel = true;
+        test.DialogResponse = false;
+        test.ExportFromMenu();
+        Assert.Equal("Fits Do Not Match Current Data", test.DialogTitle);
+        Assert.Equal(FinalFigureFitWarning.Cancel, test.DialogButton);
+        Assert.Equal(0, test.Picker.FolderCalls);
+        Assert.Empty(Directory.GetFileSystemEntries(test.Directory));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(0, false)]
+    [InlineData(1, false)]
+    [InlineData(2, false)]
+    [InlineData(1, true)]
+    [InlineData(2, true)]
+    public void InspectorExportConfirmsOnceForTheWholeSelection(int scope, bool proceed)
+    {
+        using var test = new Fixture(1);
+        test.Result.Solution.Solutions[0].Data.MeasuredTemperature += 10;
+        test.Window.FindControl<ListBox>("ItemsList")!.SelectedIndex = 0;
+        Dispatcher.UIThread.RunJobs();
+        test.Figure.ExportSelectionSelectorForTesting.SelectedIndex = scope;
+        test.DialogResponse = proceed;
+        test.WithDialog(() => test.Figure.ExportButtonForTesting.RaiseEvent(new RoutedEventArgs(Button.ClickEvent)));
+        Assert.Equal(1, test.DialogCount);
+        Assert.Equal(scope == 0 ? "Fit Does Not Match Current Data" : "Fits Do Not Match Current Data", test.DialogTitle);
+        Assert.Equal(0, test.Picker.SaveCalls);
+        Assert.Equal(proceed ? 1 : 0, test.Picker.FolderCalls);
+        if (proceed)
+            Assert.Equal(2, Directory.GetFiles(test.Directory, "*.pdf", SearchOption.AllDirectories).Length);
+        else
+            Assert.Empty(Directory.GetFileSystemEntries(test.Directory));
+        Assert.Empty(test.Messages);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(0, "Fit does not match current data")]
+    [InlineData(1, "Fit does not match current data")]
+    [InlineData(2, "Fits do not match current data")]
+    public void WarningFooterTracksCurrentActiveAndAllExports(int selection, string expected)
+    {
+        using var test = new Fixture(1);
+        foreach (var member in test.Result.Solution.Solutions) member.Data.MeasuredTemperature += 10;
+        test.Result.Solution.Solutions[1].Data.Include = false;
+        test.Window.FindControl<ListBox>("ItemsList")!.SelectedIndex = 0;
+        Dispatcher.UIThread.RunJobs();
+        test.Figure.ExportSelectionSelectorForTesting.SelectedIndex = selection;
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(expected, test.Figure.FitWarningTextForTesting);
+    }
+
+    [AvaloniaFact]
+    public void WarningFooterTracksPlottedModel()
+    {
+        using var test = new Fixture(1);
+        test.Result.Solution.Solutions[0].Data.MeasuredTemperature += 10;
+        test.Window.FindControl<ListBox>("ItemsList")!.SelectedIndex = 0;
+        Dispatcher.UIThread.RunJobs();
+        test.Figure.ExportSelectionSelectorForTesting.SelectedIndex = 0;
+        test.Figure.PlottedModelSelectorForTesting.SelectedIndex = 2;
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal("", test.Figure.FitWarningTextForTesting);
+        test.Figure.PlottedModelSelectorForTesting.SelectedIndex = 0;
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal("Fit does not match current data", test.Figure.FitWarningTextForTesting);
+    }
+
+    [AvaloniaFact]
+    public void WarningFooterRefreshesWhenProcessingChanges()
+    {
+        using var test = new Fixture(1);
+        test.Window.FindControl<ListBox>("ItemsList")!.SelectedIndex = 0;
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal("", test.Figure.FitWarningTextForTesting);
+        test.Result.Solution.Solutions[0].Data.MeasuredTemperature += 10;
+        test.Result.Solution.Solutions[0].Data.UpdateProcessing(invalidate: false);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal("Fit does not match current data", test.Figure.FitWarningTextForTesting);
+    }
+
+    [AvaloniaFact]
+    public void ConfirmedMismatchAssociatedExportContinuesToPicker()
+    {
+        using var test = new Fixture(0);
+        test.Result.Solution.Solutions[0].Data.MeasuredTemperature += 10;
+        AttachCurrentSolution(test.Result.Solution.Solutions[0].Data);
+        Assert.False(test.Result.ValidityReport.IsValid);
+        test.DialogResponse = true;
+        test.ExportFromMenu();
+        Assert.Equal("Export Anyway", test.DialogButton);
+        Assert.Equal(1, test.DialogCount);
+        Assert.Equal(1, test.Picker.FolderCalls);
+        var folder = Path.Combine(test.Directory, FigureExportPlanner.SanitizeFileName(test.Result.Name)!);
+        Assert.Equal(new[] { "First.pdf", "Second.pdf" }, System.IO.Directory.GetFiles(folder).Select(Path.GetFileName).Order().ToArray());
+    }
+
+    [AvaloniaFact]
+    public void AssociatedExportRechecksTargetsAfterPickerWithSameApprovalScope()
+    {
+        using var test = new Fixture(0);
+        test.Picker.BeforeFolderPicker = () => test.Result.Solution.Solutions[1].Data.MeasuredTemperature += 10;
+        test.DialogResponse = true;
+        test.ExportFromMenu();
+        Assert.Equal(1, test.DialogCount);
+        Assert.Equal(1, test.Picker.FolderCalls);
+    }
+
     [AvaloniaTheory]
     [InlineData(0)] // Final Figure has never been visited.
     [InlineData(1)] // Return to Results from Final Figure.
@@ -170,6 +286,10 @@ public sealed class FinalFigureExportOwnershipTests
         public PickerFactory Factory { get; }
         public List<string> Statuses { get; } = new();
         public List<HandledException> Messages { get; } = new();
+        public bool? DialogResponse { get; set; }
+        public string? DialogTitle { get; private set; }
+        public string? DialogButton { get; private set; }
+        public int DialogCount { get; private set; }
 
         public Fixture(int history)
         {
@@ -222,12 +342,38 @@ public sealed class FinalFigureExportOwnershipTests
             AppEventHandler.ShowAppMessage += OnMessage;
         }
 
-        public void ExportFromMenu()
+        public void ExportFromMenu() => WithDialog(() =>
         {
             var menu = Window.MenuController.CreateSelectionContextFlyout();
             var item = Assert.Single(menu.Items.OfType<MenuItem>(), item => Equals(item.Header, "Export Associated Final Figures..."));
             Assert.True(item.Command!.CanExecute(null));
             item.Command.Execute(null); // The fake picker completes synchronously.
+        });
+
+        public void WithDialog(Action export)
+        {
+            if (DialogResponse.HasValue)
+            {
+                var response = DialogResponse.Value;
+                ConfirmationDialogWindow.FitMismatchDialogOpenedForTesting = dialog =>
+                {
+                    DialogCount++;
+                    DialogTitle = dialog.Title;
+                    var buttons = dialog.GetVisualDescendants().OfType<Button>().ToArray();
+                    var button = buttons.FirstOrDefault(candidate =>
+                        Equals(candidate.Content, response ? FinalFigureFitWarning.ExportAnyway : FinalFigureFitWarning.Cancel));
+                    Assert.NotNull(button);
+                    DialogButton = button.Content?.ToString();
+                    var cancelButton = Assert.Single(buttons, candidate => Equals(candidate.Content, FinalFigureFitWarning.Cancel));
+                    Assert.True(cancelButton.IsDefault);
+                    Assert.True(cancelButton.IsCancel);
+                    Assert.Equal(response ? FinalFigureFitWarning.ExportAnywayTooltip : FinalFigureFitWarning.CancelTooltip,
+                        ToolTip.GetTip(button));
+                    button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                };
+            }
+            try { export(); }
+            finally { ConfirmationDialogWindow.FitMismatchDialogOpenedForTesting = null; }
         }
 
         void OnStatus(object? sender, string status) => Statuses.Add(status);
@@ -265,6 +411,14 @@ public sealed class FinalFigureExportOwnershipTests
 
     static SolverConvergence Converged() => SolverConvergence.FromSnapshot(new SolverConvergenceSnapshot
         { Termination = SolverTermination.Converged, Loss = 1e-6 });
+
+    static void AttachCurrentSolution(ExperimentData experiment)
+    {
+        var model = new OneSetOfSites(experiment);
+        model.InitializeParameters(experiment);
+        model.Solution = SolutionInterface.FromModel(model, Converged());
+        experiment.UpdateSolution(model);
+    }
 
     static ExperimentData Experiment(string name)
     {
@@ -323,9 +477,11 @@ public sealed class FinalFigureExportOwnershipTests
         public Exception? Failure { get; set; }
         public bool CanSave { get; set; } = true;
         public bool CanPickFolder { get; set; } = true;
+        public Action? BeforeFolderPicker { get; set; }
         public Task<IReadOnlyList<IStorageFolder>> OpenFolderPickerAsync()
         {
             FolderCalls++;
+            BeforeFolderPicker?.Invoke();
             return Failure == null
                 ? Task.FromResult<IReadOnlyList<IStorageFolder>>(Cancel ? Array.Empty<IStorageFolder>() : new[] { folder })
                 : Task.FromException<IReadOnlyList<IStorageFolder>>(Failure);

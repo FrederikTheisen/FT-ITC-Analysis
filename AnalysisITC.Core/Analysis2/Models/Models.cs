@@ -572,6 +572,7 @@ namespace AnalysisITC.Core.Analysis.Models
         public IDictionary<AttributeKey, ExperimentAttribute> ModelOptions => Model.ModelOptions;
         public Dictionary<ParameterType, FloatWithError> Parameters { get; } = new Dictionary<ParameterType, FloatWithError>();
         public GlobalSolution ParentSolution { get; private set; }
+        internal AnalysisResultValiditySnapshot FitInputSnapshot { get; set; }
         public SolverConvergence Convergence { get; private set; }
         public ErrorEstimationMethod ErrorMethod { get; set; } = ErrorEstimationMethod.None;
         ProfileLikelihoodRunResult profileLikelihoodRun;

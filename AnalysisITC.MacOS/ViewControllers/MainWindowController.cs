@@ -1202,7 +1202,7 @@ namespace AnalysisITC
         bool CanExportSelectedResultFinalFigures()
         {
             var result = DataManager.SelectedResult;
-            return result != null && result.IsValidForCurrentData;
+            return FinalFigureGraphView.HasExportableAssociatedFigureMembers(result);
         }
 
         void ExportSelectedResultFinalFigures()

@@ -731,7 +731,7 @@ namespace AnalysisITC.Core.Presentation
             return source.Result == null ? member.NullComparison : source.Result.GetMemberNullComparison(member);
         }
 
-        static SolutionInterface SourceSolution(PublicationFigureSource source)
+        internal static SolutionInterface SourceSolution(PublicationFigureSource source)
         {
             if (source?.Solution == null || source.Experiment.UniqueID != source.Solution.Data?.UniqueID)
                 return null;

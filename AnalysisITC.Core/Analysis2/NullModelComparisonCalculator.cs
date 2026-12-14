@@ -291,7 +291,7 @@ namespace AnalysisITC.Core.Analysis
                 CanReportAnalysisStepFinished = false,
                 Silent = true,
             };
-            var convergence = solver.Solve();
+            var convergence = solver.SolveWithoutInputSnapshot();
             return (model, model.Solution, convergence);
         }
 

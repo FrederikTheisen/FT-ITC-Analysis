@@ -45,6 +45,10 @@ static class FinalFigureContentControlsTests
         using (var controller = (FinalFigureViewController)storyboard.InstantiateControllerWithIdentifier("FinalFigureViewController"))
         {
             Check(controller.View != null, "Archived Publish view is missing");
+            var fitWarningLabel = Outlet<NSTextField>(controller, "PublishFitWarningLabel");
+            Check(fitWarningLabel.Hidden && !fitWarningLabel.Editable && !fitWarningLabel.Selectable
+                && fitWarningLabel.Target == null && fitWarningLabel.Action == null,
+                "Fit warning footer is visible without a mismatch or is interactive");
             DataManager.Clear(DataClearMode.ResetSession);
             DataManager.AddData(Experiment());
             DataManager.SelectIndex(0);

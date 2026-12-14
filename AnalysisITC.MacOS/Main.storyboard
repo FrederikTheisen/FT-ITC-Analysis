@@ -1056,11 +1056,11 @@ In most cases, interpretation of affinities provided by ITC is straightforward, 
                                                             <box verticalHuggingPriority="1000" verticalCompressionResistancePriority="1000" boxType="separator" translatesAutoresizingMaskIntoConstraints="NO" id="uy5-RP-Dzf">
                                                                 <rect key="frame" x="5" y="161" width="363" height="5"/>
                                                             </box>
-                                                            <stackView distribution="fill" orientation="horizontal" alignment="firstBaseline" spacing="3" horizontalStackHuggingPriority="249.99998474121094" verticalStackHuggingPriority="750" verticalCompressionResistancePriority="1000" detachesHiddenViews="YES" translatesAutoresizingMaskIntoConstraints="NO" id="UDc-Fb-ki2">
+                                                            <stackView distribution="fill" orientation="horizontal" alignment="firstBaseline" spacing="2" horizontalStackHuggingPriority="249.99998474121094" verticalStackHuggingPriority="750" verticalCompressionResistancePriority="1000" detachesHiddenViews="YES" translatesAutoresizingMaskIntoConstraints="NO" id="UDc-Fb-ki2">
                                                                 <rect key="frame" x="5" y="137" width="363" height="22"/>
                                                                 <subviews>
                                                                     <textField focusRingType="none" horizontalHuggingPriority="249" verticalHuggingPriority="1000" horizontalCompressionResistancePriority="1000" translatesAutoresizingMaskIntoConstraints="NO" id="Tiz-Rf-5IW">
-                                                                        <rect key="frame" x="-2" y="3" width="281" height="16"/>
+                                                                        <rect key="frame" x="-2" y="3" width="271" height="16"/>
                                                                         <textFieldCell key="cell" lineBreakMode="clipping" title="Syringe concentration" id="bg1-6j-lc3">
                                                                             <font key="font" usesAppearanceFont="YES"/>
                                                                             <color key="textColor" name="labelColor" catalog="System" colorSpace="catalog"/>
@@ -1068,9 +1068,9 @@ In most cases, interpretation of affinities provided by ITC is straightforward, 
                                                                         </textFieldCell>
                                                                     </textField>
                                                                     <textField focusRingType="none" verticalHuggingPriority="1000" horizontalCompressionResistancePriority="1000" verticalCompressionResistancePriority="1000" translatesAutoresizingMaskIntoConstraints="NO" id="S2v-f2-v9O">
-                                                                        <rect key="frame" x="280" y="0.0" width="60" height="22"/>
+                                                                        <rect key="frame" x="269" y="0.0" width="72" height="22"/>
                                                                         <constraints>
-                                                                            <constraint firstAttribute="width" constant="60" id="eHQ-Kq-mmW"/>
+                                                                            <constraint firstAttribute="width" constant="72" id="eHQ-Kq-mmW"/>
                                                                         </constraints>
                                                                         <textFieldCell key="cell" scrollable="YES" lineBreakMode="clipping" selectable="YES" editable="YES" sendsActionOnEndEditing="YES" borderStyle="bezel" focusRingType="none" alignment="right" title="100" placeholderString="100" bezelStyle="round" id="10w-6N-XId">
                                                                             <font key="font" metaFont="system"/>
@@ -1101,11 +1101,11 @@ In most cases, interpretation of affinities provided by ITC is straightforward, 
                                                                     <real value="3.4028234663852886e+38"/>
                                                                 </customSpacing>
                                                             </stackView>
-                                                            <stackView distribution="fill" orientation="horizontal" alignment="firstBaseline" spacing="3" horizontalStackHuggingPriority="249.99998474121094" verticalStackHuggingPriority="750" verticalHuggingPriority="750" verticalCompressionResistancePriority="1000" detachesHiddenViews="YES" translatesAutoresizingMaskIntoConstraints="NO" id="aWr-mw-TEn">
+                                                            <stackView distribution="fill" orientation="horizontal" alignment="firstBaseline" spacing="2" horizontalStackHuggingPriority="249.99998474121094" verticalStackHuggingPriority="750" verticalHuggingPriority="750" verticalCompressionResistancePriority="1000" detachesHiddenViews="YES" translatesAutoresizingMaskIntoConstraints="NO" id="aWr-mw-TEn">
                                                                 <rect key="frame" x="5" y="111" width="363" height="22"/>
                                                                 <subviews>
                                                                     <textField focusRingType="none" horizontalHuggingPriority="249" verticalHuggingPriority="1000" horizontalCompressionResistancePriority="1000" translatesAutoresizingMaskIntoConstraints="NO" id="MkK-1U-azZ">
-                                                                        <rect key="frame" x="-2" y="3" width="281" height="16"/>
+                                                                        <rect key="frame" x="-2" y="3" width="271" height="16"/>
                                                                         <textFieldCell key="cell" lineBreakMode="clipping" title="Cell concentration" id="Kgd-H6-K0d">
                                                                             <font key="font" usesAppearanceFont="YES"/>
                                                                             <color key="textColor" name="labelColor" catalog="System" colorSpace="catalog"/>
@@ -1113,9 +1113,9 @@ In most cases, interpretation of affinities provided by ITC is straightforward, 
                                                                         </textFieldCell>
                                                                     </textField>
                                                                     <textField focusRingType="none" verticalHuggingPriority="1000" horizontalCompressionResistancePriority="1000" verticalCompressionResistancePriority="1000" translatesAutoresizingMaskIntoConstraints="NO" id="g8F-Cv-9nu">
-                                                                        <rect key="frame" x="280" y="0.0" width="60" height="22"/>
+                                                                        <rect key="frame" x="269" y="0.0" width="72" height="22"/>
                                                                         <constraints>
-                                                                            <constraint firstAttribute="width" constant="60" id="azx-49-tYF"/>
+                                                                            <constraint firstAttribute="width" constant="72" id="azx-49-tYF"/>
                                                                         </constraints>
                                                                         <textFieldCell key="cell" scrollable="YES" lineBreakMode="clipping" selectable="YES" editable="YES" sendsActionOnEndEditing="YES" borderStyle="bezel" focusRingType="none" alignment="right" title="10" placeholderString="10" bezelStyle="round" id="ohl-vF-2t7">
                                                                             <font key="font" metaFont="system"/>
@@ -10242,6 +10242,14 @@ IA
                                                         <stackView distribution="fill" orientation="vertical" alignment="width" spacing="5" horizontalStackHuggingPriority="250" verticalStackHuggingPriority="249.99998474121094" detachesHiddenViews="YES" translatesAutoresizingMaskIntoConstraints="NO" id="tmF-Qt-Nln">
                                                             <rect key="frame" x="0.0" y="0.0" width="300" height="96"/>
                                                             <subviews>
+                                                                <textField hidden="YES" focusRingType="none" horizontalHuggingPriority="251" verticalHuggingPriority="750" translatesAutoresizingMaskIntoConstraints="NO" id="publish-fit-warning-label">
+                                                                    <rect key="frame" x="8" y="78" width="284" height="16"/>
+                                                                    <textFieldCell key="cell" lineBreakMode="clipping" title="Fit does not match current data" id="publish-fit-warning-label-cell">
+                                                                        <font key="font" metaFont="smallSystem"/>
+                                                                        <color key="textColor" name="systemRedColor" catalog="System" colorSpace="catalog"/>
+                                                                        <color key="backgroundColor" name="textBackgroundColor" catalog="System" colorSpace="catalog"/>
+                                                                    </textFieldCell>
+                                                                </textField>
                                                                 <segmentedControl horizontalHuggingPriority="249" verticalHuggingPriority="750" translatesAutoresizingMaskIntoConstraints="NO" id="yrF-V4-t8Z">
                                                                     <rect key="frame" x="8" y="63" width="284" height="24"/>
                                                                     <segmentedCell key="cell" borderStyle="border" alignment="left" segmentDistribution="fillEqually" style="rounded" trackingMode="selectOne" id="9BD-Px-osO">
@@ -10283,8 +10291,10 @@ DQ
                                                                 <integer value="1000"/>
                                                                 <integer value="1000"/>
                                                                 <integer value="1000"/>
+                                                                <integer value="1000"/>
                                                             </visibilityPriorities>
                                                             <customSpacing>
+                                                                <real value="3.4028234663852886e+38"/>
                                                                 <real value="3.4028234663852886e+38"/>
                                                                 <real value="3.4028234663852886e+38"/>
                                                                 <real value="3.4028234663852886e+38"/>
@@ -10417,6 +10427,7 @@ DQ
                         <outlet property="PublishOptionsTabControl" destination="Ceu-WI-OPp" id="cdx-ff-039"/>
                         <outlet property="PublishOptionsTabView" destination="iT7-L2-FZi" id="cdx-ff-040"/>
                         <outlet property="PublishSummaryLabel" destination="publish-summary-label" id="publish-summary-label-outlet"/>
+                        <outlet property="PublishFitWarningLabel" destination="publish-fit-warning-label" id="publish-fit-warning-label-outlet"/>
 
                         <outlet property="EmbeddedFitLineWidthControl" destination="ff-model-width-uVc-Kr-8Z6" id="ff-model-width-control-outlet"/>
                         <outlet property="EmbeddedFitLineWidthLabel" destination="ff-model-width-K7C-R6-xpj" id="ff-model-width-label-outlet"/>

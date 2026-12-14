@@ -120,20 +120,7 @@ namespace AnalysisITC.Core.DataReaders
             foreach (var result in roots.OfType<AnalysisResult>())
             {
                 result.SetID(Replace(result.UniqueID, resultMap));
-                foreach (var snapshot in result.ValiditySnapshot?.Experiments ?? Enumerable.Empty<ExperimentFitInputSnapshot>())
-                {
-                    snapshot.ExperimentID = Replace(snapshot.ExperimentID, experimentMap);
-                    foreach (var attribute in snapshot.Attributes ?? new List<ExperimentAttributeSnapshot>())
-                    {
-                        if (attribute.Key == AttributeKey.BufferSubtraction)
-                            attribute.StringValue = Replace(attribute.StringValue, experimentMap);
-                        if (attribute.Key == AttributeKey.CompetitorResult)
-                        {
-                            attribute.StringValue = Replace(attribute.StringValue, resultMap);
-                            attribute.SourceSolutionId = Replace(attribute.SourceSolutionId, globalMap);
-                        }
-                    }
-                }
+                RemapValiditySnapshot(result.ValiditySnapshot, experimentMap, resultMap, globalMap);
             }
             foreach (var global in graph.Globals)
             {
@@ -145,6 +132,7 @@ namespace AnalysisITC.Core.DataReaders
             {
                 solution.SetID(Replace(solution.Guid, solutionMap));
                 solution.ParentSolutionID = Replace(solution.ParentSolutionID, globalMap);
+                RemapValiditySnapshot(solution.FitInputSnapshot, experimentMap, resultMap, globalMap);
                 solution.ProfileLikelihoodRun = RemapProfile(solution.ProfileLikelihoodRun, experimentMap);
                 RemapConvergence(solution.Convergence, experimentMap);
                 foreach (var attribute in solution.ModelOptions.Values)
@@ -170,6 +158,27 @@ namespace AnalysisITC.Core.DataReaders
                     annotation.ExperimentId = Replace(annotation.ExperimentId, experimentMap);
                 report.UpdateStudyContext(context);
                 report.RestoreLastEditedUtc(lastEditedUtc);
+            }
+        }
+
+        static void RemapValiditySnapshot(AnalysisResultValiditySnapshot snapshot,
+            IReadOnlyDictionary<string, string> experimentMap,
+            IReadOnlyDictionary<string, string> resultMap,
+            IReadOnlyDictionary<string, string> globalMap)
+        {
+            foreach (var experiment in snapshot?.Experiments ?? Enumerable.Empty<ExperimentFitInputSnapshot>())
+            {
+                experiment.ExperimentID = Replace(experiment.ExperimentID, experimentMap);
+                foreach (var attribute in experiment.Attributes ?? new List<ExperimentAttributeSnapshot>())
+                {
+                    if (attribute.Key == AttributeKey.BufferSubtraction)
+                        attribute.StringValue = Replace(attribute.StringValue, experimentMap);
+                    if (attribute.Key == AttributeKey.CompetitorResult)
+                    {
+                        attribute.StringValue = Replace(attribute.StringValue, resultMap);
+                        attribute.SourceSolutionId = Replace(attribute.SourceSolutionId, globalMap);
+                    }
+                }
             }
         }
 

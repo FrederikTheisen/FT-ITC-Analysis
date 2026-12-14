@@ -1,3 +1,4 @@
+using System;
 using System.Threading.Tasks;
 
 using Avalonia;
@@ -16,8 +17,11 @@ namespace AnalysisITC.Avalonia.Dialogs;
 
 internal sealed class ConfirmationDialogWindow : Window
 {
+    internal static Action<Window>? FitMismatchDialogOpenedForTesting { get; set; }
+
     ConfirmationDialogWindow(string title, string message, string cancelButton, string confirmButton,
-        string? cancelTooltip = null, string? confirmTooltip = null)
+        string? cancelTooltip = null, string? confirmTooltip = null,
+        bool cancelIsDefault = false)
     {
         Title = title;
         Width = 420;
@@ -39,7 +43,9 @@ internal sealed class ConfirmationDialogWindow : Window
         {
             Content = cancelButton,
             MinWidth = 82,
-            HorizontalAlignment = HorizontalAlignment.Right
+            HorizontalAlignment = HorizontalAlignment.Right,
+            IsDefault = cancelIsDefault,
+            IsCancel = cancelIsDefault
         };
         if (cancelTooltip != null) ToolTip.SetTip(cancel, cancelTooltip);
         cancel.Click += (_, _) => Close(false);
@@ -125,13 +131,24 @@ internal sealed class ConfirmationDialogWindow : Window
         string cancelButton = "Cancel",
         string confirmButton = "Confirm")
     {
-        var dialog = new ConfirmationDialogWindow(title, message, cancelButton, confirmButton);
+        return RunModal(owner, new ConfirmationDialogWindow(title, message, cancelButton, confirmButton));
+    }
+
+    public static bool ConfirmFitMismatchModal(Window owner, string title, string message)
+    {
+        var dialog = new ConfirmationDialogWindow(title, message, FinalFigureFitWarning.Cancel,
+            FinalFigureFitWarning.ExportAnyway, FinalFigureFitWarning.CancelTooltip,
+            FinalFigureFitWarning.ExportAnywayTooltip, cancelIsDefault: true);
+        dialog.Opened += (_, _) => FitMismatchDialogOpenedForTesting?.Invoke(dialog);
+        return RunModal(owner, dialog);
+    }
+
+    static bool RunModal(Window owner, ConfirmationDialogWindow dialog)
+    {
         var task = dialog.ShowDialog<bool>(owner);
         var frame = new DispatcherFrame();
-
         task.ContinueWith(_ => Dispatcher.UIThread.Post(() => frame.Continue = false));
         Dispatcher.UIThread.PushFrame(frame);
-
         return task.IsCompletedSuccessfully && task.Result;
     }
 }

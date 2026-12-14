@@ -32,6 +32,21 @@ public sealed class ClassifiedNullFigureTests
     static double PeakSd(int index) => 1e-9 * (index + 1);
 
     [Theory]
+    [InlineData(PublicationFigureModelSelection.BindingModel, true)]
+    [InlineData(PublicationFigureModelSelection.NullModel, true)]
+    [InlineData(PublicationFigureModelSelection.None, false)]
+    public void FigureWarningUsesSelectedSavedFit(PublicationFigureModelSelection selection, bool warn)
+    {
+        var result = SingleResult(BindingAssessmentOutcome.NoBindingDetected, out var member);
+        var source = new PublicationFigureSource(member.Data, member, result, modelSelection: selection);
+        Assert.False(FinalFigureFitWarning.HasMismatch(source));
+        member.Data.MeasuredTemperature += 10;
+        Assert.Equal(warn, FinalFigureFitWarning.HasMismatch(source));
+        member.Data.MeasuredTemperature -= 10;
+        Assert.False(FinalFigureFitWarning.HasMismatch(source));
+    }
+
+    [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public void ExplicitNoneShowsUncorrectedObservationsWithoutModelOutput(bool hasFit)

@@ -25,6 +25,7 @@ namespace AnalysisITC
         bool _isSyncingEmbeddedOptions = false;
         bool _widthDimensionValid = true;
         bool _heightDimensionValid = true;
+        FinalFigureFitMonitor _fitMonitor;
 
         public FinalFigureViewController (IntPtr handle) : base (handle)
 		{
@@ -49,6 +50,8 @@ namespace AnalysisITC
             DataManager.DataDidChange += OnExportDataChanged;
             DataManager.DataInclusionDidChange += OnExportDataChanged;
             AppSettings.SettingsDidUpdate += OnSettingsDidUpdate;
+            _fitMonitor = new FinalFigureFitMonitor(() => RefreshPublishSummary());
+            _fitMonitor.Observe(DataManager.Data);
             SyncEmbeddedOptions();
             RefreshPublishSummary();
         }
@@ -210,11 +213,13 @@ namespace AnalysisITC
             {
                 if (EmbeddedSplineInterpolationControl != null)
                     EmbeddedSplineInterpolationControl.SelectedSegment = (int)FinalFigureGraphView.FitLineSmoothness;
+                RefreshPublishSummaryOnMainThread();
             });
         }
 
         void OnExportDataChanged(object sender, ExperimentData experiment)
         {
+            _fitMonitor?.Observe(DataManager.Data);
             NSApplication.SharedApplication.InvokeOnMainThread(
                 () => FinalFigureOptionsController.SyncPlottedModel(EmbeddedFitControls));
             RefreshPublishSummary();
@@ -235,6 +240,14 @@ namespace AnalysisITC
                 ? (ExportDataSelection)(int)selectedSegment
                 : ExportDataSelection.SelectedData;
             var figureCount = FinalFigureGraphView.GetExportFigureCount(selection);
+            var warning = FinalFigureGraphView.GetFitWarningFooterText(selection,
+                FinalFigureModelPresentation.Selection);
+
+            if (PublishFitWarningLabel != null)
+            {
+                PublishFitWarningLabel.StringValue = warning;
+                PublishFitWarningLabel.Hidden = string.IsNullOrEmpty(warning);
+            }
 
             PublishSummaryLabel.StringValue = figureCount switch
             {
@@ -346,6 +359,8 @@ namespace AnalysisITC
             DataManager.DataDidChange -= OnExportDataChanged;
             DataManager.DataInclusionDidChange -= OnExportDataChanged;
             AppSettings.SettingsDidUpdate -= OnSettingsDidUpdate;
+            _fitMonitor?.Dispose();
+            _fitMonitor = null;
         }
 
         protected override void Dispose(bool disposing)

@@ -384,8 +384,8 @@ namespace AnalysisITC
             try
             {
                 var modelSelection = FinalFigureModelPresentation.Selection;
-                var datas = GetExportData(selection).Where(d => d != null).ToList();
-                if (datas.Count == 0)
+                var sources = GetExportSources(selection, modelSelection);
+                if (sources.Count == 0)
                 {
                     AppEventHandler.DisplayHandledException(new HandledException(
                         HandledException.Severity.Warning,
@@ -394,9 +394,12 @@ namespace AnalysisITC
                     return;
                 }
 
+                var fitWarning = new FinalFigureFitWarning();
+                if (!ConfirmFinalFigureFitWarning(fitWarning, sources)) return;
+
                 if (selection == ExportDataSelection.SelectedData)
                 {
-                    ExportSingleFigure(datas[0], modelSelection);
+                    ExportSingleFigure(sources[0], modelSelection, fitWarning);
                     return;
                 }
 
@@ -419,10 +422,10 @@ namespace AnalysisITC
                         if (string.IsNullOrWhiteSpace(parentFolderPath)) return;
 
                         var projectFolderPath = Path.Combine(parentFolderPath, projectFolderName);
-                        var targets = FigureExportPlanner.CreateTargets(datas, projectFolderPath);
+                        var targets = FigureExportPlanner.CreateTargets(sources.Select(source => source.Experiment).ToList(), projectFolderPath);
                         var outcome = RunFigureBatchAfterConfirmation(targets, modelSelection, "Final figures",
                             approved => ConfirmOverwriteIfNeeded(NSApplication.SharedApplication.MainWindow, approved),
-                            () => Directory.CreateDirectory(projectFolderPath));
+                            () => Directory.CreateDirectory(projectFolderPath), fitWarning);
                         if (outcome == null || !outcome.IsSuccess) return;
 
                         StatusBarManager.SetStatus(
@@ -441,10 +444,11 @@ namespace AnalysisITC
             }
         }
 
-        static void ExportSingleFigure(ExperimentData data, PublicationFigureModelSelection selection)
+        static void ExportSingleFigure(PublicationFigureSource source, PublicationFigureModelSelection selection,
+            FinalFigureFitWarning fitWarning)
         {
-            var owner = CurrentFigureOwner(data);
-            var ownerSolution = CurrentFigureSolution(data, owner);
+            var data = source.Experiment;
+            var owner = source.Result;
             var panel = NSSavePanel.SavePanel;
             panel.Title = "Export Final Figure";
             panel.NameFieldStringValue = SanitizeFileName(data.Name) + ".pdf";
@@ -466,10 +470,17 @@ namespace AnalysisITC
                             : selectedPath + ".pdf";
 
                         var approved = ExportBatchWriter.CaptureExistingPaths(new[] { path });
+                        var writeMember = owner == null
+                            ? data.Solution
+                            : owner.Solution?.Solutions?.FirstOrDefault(candidate => ReferenceEquals(candidate?.Data, data));
+                        if (owner != null && writeMember?.Model == null) return;
+                        var writeSource = new PublicationFigureSource(data, writeMember, owner,
+                            modelSelection: selection);
+                        if (!ConfirmFinalFigureFitWarning(fitWarning, new[] { writeSource })) return;
                         if (!string.Equals(path, selectedPath, StringComparison.Ordinal) && approved.Count > 0
                             && !ConfirmOverwriteIfNeeded(NSApplication.SharedApplication.MainWindow, approved)) return;
                         var outcome = ExportBatchWriter.Write(new[] { path }, approved,
-                            (_, stream) => WriteFigurePdf(data, stream, owner, ownerSolution, selection));
+                            (_, stream) => WriteFigurePdf(data, stream, writeSource.Result, writeSource.Solution, selection));
                         if (!outcome.IsSuccess)
                         {
                             ExportFailurePresentation.Report("Final figure", outcome);
@@ -501,37 +512,27 @@ namespace AnalysisITC
                 return;
             }
 
-            var validityReport = result.ValidityReport;
-            if (!validityReport.IsValid)
-            {
-                var reasons = validityReport.Reasons ?? new List<string>();
-                var reason = reasons.Count > 0
-                    ? string.Join(Environment.NewLine, reasons)
-                    : "The analysis result does not match the current experiment data.";
+            var savedMembers = result.Solution?.Solutions?
+                .Where(solution => solution?.Data != null && solution.Model != null)
+                .ToList() ?? new List<SolutionInterface>();
+            var sources = savedMembers
+                .Select(solution => new PublicationFigureSource(solution.Data, solution, result,
+                    modelSelection: modelSelection))
+                .ToList();
 
-                AppEventHandler.DisplayHandledException(new HandledException(
-                    HandledException.Severity.Warning,
-                    "Invalid Analysis Result",
-                    "Associated final figures can only be exported for analysis results that are valid for the current data."
-                    + Environment.NewLine + Environment.NewLine + reason));
-                return;
-            }
-
-            var datas = result.Solution?.Solutions?
-                .Where(solution => solution?.Data != null)
-                .Select(solution => solution.Data)
-                .ToList() ?? new List<ExperimentData>();
-
-            if (datas.Count == 0)
+            if (sources.Count == 0)
             {
                 AppEventHandler.DisplayHandledException(new HandledException(
                     HandledException.Severity.Warning,
                     "No Figures Selected",
-                    "The selected analysis result does not contain any experiments to export."));
+                    "The selected analysis result does not contain any experiments with fitted models to export."));
                 return;
             }
 
-            var savedMembers = result.Solution?.Solutions?.ToList() ?? new List<SolutionInterface>();
+            var fitWarning = new FinalFigureFitWarning();
+            if (!ConfirmFinalFigureFitWarning(fitWarning, sources)) return;
+
+            var datas = sources.Select(source => source.Experiment).ToList();
 
             var dlg = new NSOpenPanel();
             dlg.Title = "Export Analysis Result Figures";
@@ -554,12 +555,23 @@ namespace AnalysisITC
 
                         var resultFolderPath = Path.Combine(parentFolderPath, FigureExportPlanner.SanitizeFileName(result.Name) ?? "Untitled Figure");
                         var exportTargets = FigureExportPlanner.CreateTargets(datas, resultFolderPath);
+                        var writeMembers = result.Solution?.Solutions?
+                            .Where(solution => solution?.Data != null && solution.Model != null)
+                            .ToList() ?? new List<SolutionInterface>();
+                        var writeSources = exportTargets.Select(target =>
+                        {
+                            var member = writeMembers.FirstOrDefault(candidate => ReferenceEquals(candidate.Data, target.Experiment));
+                            return member == null ? null : new PublicationFigureSource(target.Experiment, member, result,
+                                modelSelection: modelSelection);
+                        }).ToList();
+                        if (writeSources.Any(source => source == null)) return;
+                        if (!ConfirmFinalFigureFitWarning(fitWarning, writeSources)) return;
                         var paths = exportTargets.Select(target => target.Path).ToList();
                         var approved = ExportBatchWriter.CaptureExistingPaths(paths);
 
                         if (!ConfirmOverwriteIfNeeded(NSApplication.SharedApplication.MainWindow, approved)) return;
 
-                        var outcome = WriteAssociatedFigureBatch(exportTargets, approved, result, savedMembers, modelSelection,
+                        var outcome = WriteAssociatedFigureBatch(exportTargets, approved, result, writeMembers, modelSelection,
                             () => Directory.CreateDirectory(resultFolderPath));
                         if (!outcome.IsSuccess)
                         {
@@ -589,10 +601,17 @@ namespace AnalysisITC
             PublicationFigureModelSelection selection,
             string outputDescription,
             Func<ISet<string>, bool> confirm,
-            Action prepare = null)
+            Action prepare = null,
+            FinalFigureFitWarning fitWarning = null)
         {
             if (targets == null) throw new ArgumentNullException(nameof(targets));
             var paths = targets.Select(target => target.Path).ToList();
+            if (fitWarning != null)
+            {
+                var sources = targets.Select(target => new PublicationFigureSource(target.Experiment,
+                    target.Experiment.Solution, modelSelection: selection)).ToList();
+                if (!ConfirmFinalFigureFitWarning(fitWarning, sources)) return null;
+            }
             var approved = ExportBatchWriter.CaptureExistingPaths(paths);
             if (approved.Count > 0 && (confirm == null || !confirm(approved))) return null;
 
@@ -746,6 +765,51 @@ namespace AnalysisITC
 
         internal static int GetExportFigureCount(ExportDataSelection selection) =>
             GetExportData(selection).Count(data => data != null);
+
+        internal static List<PublicationFigureSource> GetExportSources(ExportDataSelection selection,
+            PublicationFigureModelSelection modelSelection)
+            => GetExportData(selection).Where(data => data != null)
+                .Select(data =>
+                {
+                    var isCurrent = selection == ExportDataSelection.SelectedData;
+                    var owner = isCurrent ? CurrentFigureOwner(data) : null;
+                    var member = owner != null ? CurrentFigureSolution(data, owner) : data.Solution;
+                    return new PublicationFigureSource(data, member, owner, modelSelection: modelSelection);
+                }).ToList();
+
+        internal static string GetFitWarningFooterText(ExportDataSelection selection,
+            PublicationFigureModelSelection modelSelection)
+            => FinalFigureFitWarning.FooterText(GetExportSources(selection, modelSelection));
+
+        internal static bool HasExportableAssociatedFigureMembers(AnalysisResult result)
+            => result?.Solution?.Solutions?.Any(solution => solution?.Data != null && solution.Model != null) == true;
+
+        internal static bool ConfirmFinalFigureFitWarning(FinalFigureFitWarning fitWarning,
+            IEnumerable<PublicationFigureSource> sources)
+            => ConfirmFinalFigureFitWarning(fitWarning, sources,
+                alert => (IntPtr)(long)alert.RunModal());
+
+        internal static bool ConfirmFinalFigureFitWarning(FinalFigureFitWarning fitWarning,
+            IEnumerable<PublicationFigureSource> sources, Func<NSAlert, IntPtr> showModal)
+        {
+            if (fitWarning == null) throw new ArgumentNullException(nameof(fitWarning));
+            if (showModal == null) throw new ArgumentNullException(nameof(showModal));
+            return fitWarning.Confirm(sources, (title, message) =>
+            {
+                using var alert = new NSAlert
+                {
+                    AlertStyle = NSAlertStyle.Warning,
+                    MessageText = title,
+                    InformativeText = message,
+                };
+                alert.AddButton(FinalFigureFitWarning.Cancel);
+                alert.AddButton(FinalFigureFitWarning.ExportAnyway);
+                alert.Buttons[0].ToolTip = FinalFigureFitWarning.CancelTooltip;
+                alert.Buttons[1].ToolTip = FinalFigureFitWarning.ExportAnywayTooltip;
+                alert.Window.DefaultButtonCell = (NSButtonCell)alert.Buttons[0].Cell;
+                return showModal(alert) == (IntPtr)(long)NSAlertButtonReturn.Second;
+            });
+        }
 
         static ExperimentData CurrentFigureData
         {

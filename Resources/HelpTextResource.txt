@@ -484,6 +484,8 @@ Set energy units, axes, typography, and curve settings before export. **Auto Y a
 
 **Active** and **All** figure exports use a subfolder named after the project, or the local export date for an unsaved session. **Export Associated Final Figures** uses a subfolder named after the result. Choose a parent folder for either export.
 
+A red warning means a selected fit no longer matches the current data. To clear it, restore the original inputs, refit the experiment or update the saved result. **Export Anyway** uses the existing fits for the entire selection.
+
 Figure batches ask once before replacing existing PDFs; **Cancel** stops the entire export without writing files. Repeated exports reuse the same filenames. Numeric suffixes distinguish experiment names that collide within a batch.
 
 # Exporting and checking plots
