@@ -45,6 +45,7 @@ static class ExperimentDesignerTests
             TaPresetsGenerateCorrectCellVolumes();
             TaPreferencesRoundTripThroughRealControls(args[1]);
             ManualVolumeHasNoUpperCeiling();
+            CompetitorKdPreservesDecimalDrafts();
             ArchivedVolumeControlsMatchSchedule(args[1]);
             SetupAndModelChangesKeepEnteredValues(autoRun: true);
             SetupAndModelChangesKeepEnteredValues(autoRun: false);
@@ -150,7 +151,35 @@ static class ExperimentDesignerTests
                 Check((bool)general.GetType().GetMethod("TryUpdateState", Instance).Invoke(general, arguments), "TA preference is accepted");
                 Check(updated.DefaultDesignerInstrument == instrument, "selected TA preference round-trips");
             }
+            CheckSpanPreferences(general);
         }
+    }
+
+    static void CheckSpanPreferences(object general)
+    {
+        var type = general.GetType();
+        var temperature = (NSTextField)type.GetProperty("MinimumTemperatureSpanField", Instance).GetValue(general);
+        var ionic = (NSTextField)type.GetProperty("MinimumIonSpanField", Instance).GetValue(general);
+        var state = PreferencesState.Defaults();
+        Func<bool> update = () => (bool)type.GetMethod("TryUpdateState", Instance)
+            .Invoke(general, new object[] { state, null });
+        foreach (var name in new[] { "ReferenceTemperatureField", "MinimumTemperatureSpanField", "MinimumIonSpanField", "AutoSaveLimitField" })
+            Check(((NSTextField)type.GetProperty(name, Instance).GetValue(general)).Formatter == null, name + " rewrites numeric input");
+        temperature.StringValue = "150";
+        ionic.StringValue = "12500";
+        Check(update() && state.MinimumTemperatureSpanForFitting == 150 && state.MinimumIonSpanForFitting == 12.5,
+            "span preferences accept values above former limits and convert mM to M");
+        foreach (var field in new[] { temperature, ionic })
+        {
+            foreach (var invalid in new[] { "-1", "NaN", "Infinity", "1e999" })
+            {
+                field.StringValue = invalid;
+                Check(!update(), "span preferences rejected " + invalid);
+            }
+            field.StringValue = "0";
+        }
+        Check(update() && state.MinimumTemperatureSpanForFitting == 0 && state.MinimumIonSpanForFitting == 0,
+            "both spans accept zero");
     }
 
     static void ManualVolumeHasNoUpperCeiling()
@@ -176,11 +205,62 @@ static class ExperimentDesignerTests
             CheckSchedule(controller, 10, true, 500);
             Check(field.DoubleValue == 500, "stepper permits values above every instrument's syringe capacity");
 
-            field.DoubleValue = 0.05;
-            Invoke(controller, "InjectionVolumeField_Changed", field, EventArgs.Empty);
-            CheckSchedule(controller, 10, true, 0.1);
-            Check(field.DoubleValue == 0.1 && stepper.DoubleValue == 0.1, "manual minimum remains 0.1 µL");
+            var previous = Factory(controller);
+            var fit = Outlet<NSButton>(controller, "ApplyModelButton");
+            foreach (var draft in new[] { "-1", "NaN", "Infinity", "", "0", "0.", "0.0" })
+            {
+                field.StringValue = draft;
+                Invoke(controller, "InjectionVolumeField_Changed", field, EventArgs.Empty);
+                Check(field.StringValue == draft, "volume draft retained: " + draft);
+                Check(!fit.Enabled && ReferenceEquals(previous, Factory(controller)), "invalid volume keeps the previous simulation and prevents fitting");
+            }
+            foreach (var text in new[] { "0.05", "0.050", "0,05" })
+            {
+                field.StringValue = text;
+                Invoke(controller, "InjectionVolumeField_Changed", field, EventArgs.Empty);
+                CheckSchedule(controller, 10, true, 0.05);
+                Check(fit.Enabled && field.StringValue == text && stepper.DoubleValue == 0.05, "manual entry preserves " + text);
+                Check(Outlet<NSTextField>(controller, "InjectionInfoField").StringValue.Contains("0.05 µL"), "summary shows 0.05 µL");
+            }
         }
+    }
+
+    static void CompetitorKdPreservesDecimalDrafts()
+    {
+        var unit = AppSettings.DefaultConcentrationUnit;
+        try
+        {
+            AppSettings.DefaultConcentrationUnit = AnalysisITC.Core.Units.ConcentrationUnit.µM;
+            using (var controller = CreateController())
+            {
+                SelectModel(controller, AnalysisModel.CompetitiveBinding);
+                var options = (List<OptionAdjustmentView>)controller.GetType().GetField("OptionControls", Instance).GetValue(controller);
+                var option = options.Single(item => item.Key == AttributeKey.PreboundLigandAffinity);
+                var field = (ValueWithErrorTextField)option.GetType().GetField("InputValueWithErrorField", Instance).GetValue(option);
+                var initial = option.Option.ParameterValue.Value;
+                foreach (var draft in new[] { "0", "0,", "0,0", "0,050" })
+                {
+                    field.StringValue = draft;
+                    Invoke(field, "OnChanged", field, EventArgs.Empty);
+                    Invoke(option, "ParameterInputChanged", field, EventArgs.Empty);
+                    Check(field.StringValue == draft, "Kd draft preserved: " + draft);
+                    var valid = draft == "0,050";
+                    Check(Outlet<NSButton>(controller, "ApplyModelButton").Enabled == valid, "fit availability follows Kd validity");
+                    var expected = valid ? Math.Log10(2e7) : initial;
+                    Check(Math.Abs(option.Option.ParameterValue.Value - expected) < 1e-10, "only valid Kd changes the simulation");
+                }
+
+                Invoke(field, "OnEditingEnded", field, EventArgs.Empty);
+                Check(field.StringValue == "0,050", "leaving Kd changed its decimal separator or trailing zero");
+                AppSettings.DefaultConcentrationUnit = AnalysisITC.Core.Units.ConcentrationUnit.M;
+                SetInjectionCount(controller, 21);
+                var rebuilt = options.Single(item => item.Key == AttributeKey.PreboundLigandAffinity);
+                var rebuiltField = (ValueWithErrorTextField)rebuilt.GetType().GetField("InputValueWithErrorField", Instance).GetValue(rebuilt);
+                Check(rebuilt.HasValidInput && Math.Abs(rebuiltField.DoubleValuePart - 5e-8) < 1e-18,
+                    "small positive Kd stays editable when displayed in M");
+            }
+        }
+        finally { AppSettings.DefaultConcentrationUnit = unit; }
     }
 
     static void CheckSchedule(ExperimentDesignerViewController2 controller, int count, bool smallFirst, double expectedMicroliters)
@@ -204,9 +284,19 @@ static class ExperimentDesignerTests
             Check(controller.View != null, "archived designer view loads");
             try
             {
+                controller.View.LayoutSubtreeIfNeeded();
+                foreach (var name in new[] { "CellConcField", "SyringeConcField" })
+                {
+                    var concentration = Outlet<NSTextField>(controller, name);
+                    var available = concentration.Cell.DrawingRectForBounds(concentration.Bounds).Width;
+                    using (var text = new NSAttributedString("200000", concentration.Font))
+                        Check(text.GetSize().Width <= available, name + " clips a six-digit concentration");
+                }
+
                 var instruments = Outlet<NSPopUpButton>(controller, "InstrumentControl");
                 instruments.SelectItemWithTag((int)ITCInstrument.MicroCalVPITC);
                 Dispatch(instruments);
+                CheckDesignerCounts(controller);
                 SetInjectionCount(controller, 10);
                 var field = Outlet<NSTextField>(controller, "InjectionVolumeField");
                 var stepper = Outlet<NSStepper>(controller, "InjectionVolumeStepper");
@@ -222,8 +312,14 @@ static class ExperimentDesignerTests
                 Check(Math.Abs(field.DoubleValue - 34.55) < 1e-10, "archived stepper action updates the primary field above 20 µL");
                 CheckSchedule(controller, 10, true, 34.55);
 
+                field.StringValue = "0.05";
+                Invoke(controller, "InjectionVolumeField_Changed", field, EventArgs.Empty);
+                CheckSchedule(controller, 10, true, 0.05);
+                stepper.DoubleValue = 0;
+                Dispatch(stepper);
+                Check(field.StringValue == "0.05" && stepper.DoubleValue == 0.05, "stepping below zero keeps the valid volume");
+
                 field.DoubleValue = 500;
-                Dispatch(field);
                 Invoke(controller, "InjectionVolumeField_Changed", field, EventArgs.Empty);
                 Check(stepper.DoubleValue == 500, "archived field action retains a manual value above syringe capacity");
                 CheckSchedule(controller, 10, true, 500);
@@ -234,6 +330,31 @@ static class ExperimentDesignerTests
                 controller.Dispose();
             }
         }
+    }
+
+    static void CheckDesignerCounts(ExperimentDesignerViewController2 controller)
+    {
+        foreach (var name in new[] { "InjectionCountStepper", "TandemSegmentCountStepper" })
+        {
+            var stepper = Outlet<NSStepper>(controller, name);
+            Check(stepper.MinValue == 2 && stepper.MaxValue == 100, name + " covers 2 through 100");
+        }
+        SetInjectionCount(controller, 101);
+        Check(Outlet<NSTextField>(controller, "InjectionCountField").IntValue == 100
+            && Factory(controller).Model.Data.Injections.Count == 100, "typed injection count is capped at 100");
+        SetInjectionCount(controller, 2);
+        var tandem = Outlet<NSButton>(controller, "TandemExperimentControl");
+        tandem.State = NSCellStateValue.On;
+        var loads = Outlet<NSTextField>(controller, "TandemSegmentCountField");
+        foreach (var typed in new[] { 1, 10, 100, 101 })
+        {
+            loads.IntValue = typed;
+            Invoke(controller, "TandemSegmentCountField_Changed", loads, EventArgs.Empty);
+            Check(loads.IntValue == Math.Min(typed, 100), "typing a segment count retains the leading 1 and caps at 100");
+            Check(Factory(controller).Model.Data.Injections.Count == 2 * Math.Max(2, Math.Min(typed, 100)),
+                "segment count includes the first load");
+        }
+        tandem.State = NSCellStateValue.Off;
     }
 
     static void Dispatch(NSControl control) =>
@@ -392,7 +513,7 @@ static class ExperimentDesignerTests
             foreach (var control in ParameterControls(controller))
                 Check(ReferenceEquals(control.Parameter, factory.Model.Parameters.Table[control.Key]),
                     "control bound to the current model parameter: " + control.Key);
-            Check(InputField(Control(controller, ParameterType.Nvalue1)).StringValue == "1.700", "entered N shown as field text");
+            Check(InputField(Control(controller, ParameterType.Nvalue1)).StringValue == "1.7", "entered N shown without padded zeros");
             Check(InputField(Control(controller, ParameterType.Enthalpy1)).StringValue == "", "default enthalpy stays a placeholder");
 
             SelectModel(controller, AnalysisModel.Dissociation);

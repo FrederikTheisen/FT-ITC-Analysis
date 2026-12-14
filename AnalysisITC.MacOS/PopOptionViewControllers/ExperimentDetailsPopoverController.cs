@@ -350,16 +350,8 @@ namespace AnalysisITC
         NSView Conditions()
         {
             var s = new NSStackView{Orientation = NSUserInterfaceLayoutOrientation.Vertical, Alignment = NSLayoutAttribute.Leading, Spacing = 4, TranslatesAutoresizingMaskIntoConstraints = false};
-            s.AddArrangedSubview(Row("Temperature (°C)", out var te, out _, false));
-            TemperatureField = te;
-            s.AddArrangedSubview(Row("Cell volume (µl)", out var vo, out _, false));
-            CellVolumeField = vo;
-            foreach (var f in new[]{te, vo})
-            {
-                var formatter = new NSNumberFormatter{NumberStyle = NSNumberFormatterStyle.Decimal, UsesGroupingSeparator = true, MaximumFractionDigits = 3, MinimumIntegerDigits = 1};
-                f.Formatter = formatter;
-            }
-
+            s.AddArrangedSubview(Row("Temperature (°C)", out TemperatureField, out _, false));
+            s.AddArrangedSubview(Row("Cell volume (µl)", out CellVolumeField, out _, false));
             foreach (var child in s.Views)
                 Fill(s, child);
             return s;
@@ -368,15 +360,8 @@ namespace AnalysisITC
         NSView Concentrations()
         {
             var s = new NSStackView { Orientation = NSUserInterfaceLayoutOrientation.Vertical, Alignment = NSLayoutAttribute.Leading, Spacing = 4, TranslatesAutoresizingMaskIntoConstraints = false };
-            s.AddArrangedSubview(Row("Cell (µM)", out var c, out var ce, true));
-            CellConcentrationField = c; CellConcentrationErrorField = ce;
-            s.AddArrangedSubview(Row("Syringe (µM)", out var sy, out var sye, true));
-            SyringeConcentrationField = sy; SyringeConcentrationErrorField = sye;
-            foreach (var f in new[] { c, ce, sy, sye })
-            {
-                var formatter = new NSNumberFormatter { NumberStyle = NSNumberFormatterStyle.Decimal, UsesGroupingSeparator = true, MaximumFractionDigits = 3, MinimumIntegerDigits = 1, Minimum = new NSNumber(0), Maximum = new NSNumber(10000), Lenient = f == c || f == ce };
-                f.Formatter = formatter;
-            }
+            s.AddArrangedSubview(Row("Cell (µM)", out CellConcentrationField, out CellConcentrationErrorField, true));
+            s.AddArrangedSubview(Row("Syringe (µM)", out SyringeConcentrationField, out SyringeConcentrationErrorField, true));
             foreach (var child in s.Views) Fill(s, child);
             return s;
         }
@@ -547,12 +532,12 @@ namespace AnalysisITC
             ExperimentNameField.Changed += (s, e) => experimentSummaryLabel.StringValue = ExperimentNameField.StringValue;
             filenameLabel.StringValue = System.IO.Path.GetFileName(Data.FileName ?? "");
             filenameLabel.ToolTip = Data.FileName;
-            CellConcentrationField.DoubleValue = Data.CellConcentration.Value * 1e6;
-            CellConcentrationErrorField.DoubleValue = Data.CellConcentration.SD * 1e6;
-            SyringeConcentrationField.DoubleValue = Data.SyringeConcentration.Value * 1e6;
-            SyringeConcentrationErrorField.DoubleValue = Data.SyringeConcentration.SD * 1e6;
-            TemperatureField.DoubleValue = Data.MeasuredTemperature;
-            CellVolumeField.DoubleValue = Data.CellVolume * 1e6;
+            CellConcentrationField.StringValue = (Data.CellConcentration.Value * 1e6).ToDetailInputText();
+            CellConcentrationErrorField.StringValue = (Data.CellConcentration.SD * 1e6).ToDetailInputText();
+            SyringeConcentrationField.StringValue = (Data.SyringeConcentration.Value * 1e6).ToDetailInputText();
+            SyringeConcentrationErrorField.StringValue = (Data.SyringeConcentration.SD * 1e6).ToDetailInputText();
+            TemperatureField.StringValue = Data.MeasuredTemperature.ToDetailInputText();
+            CellVolumeField.StringValue = (Data.CellVolume * 1e6).ToDetailInputText();
             originalNumericText.Clear();
             foreach (var field in new[] { CellConcentrationField, CellConcentrationErrorField,
                 SyringeConcentrationField, SyringeConcentrationErrorField, TemperatureField, CellVolumeField })
@@ -723,6 +708,7 @@ namespace AnalysisITC
                 var cellSd = EditedValue(CellConcentrationErrorField, Data.CellConcentration.SD, 1e6);
                 var syringe = EditedValue(SyringeConcentrationField, Data.SyringeConcentration.Value, 1e6);
                 var syringeSd = EditedValue(SyringeConcentrationErrorField, Data.SyringeConcentration.SD, 1e6);
+                var temperature = EditedValue(TemperatureField, Data.MeasuredTemperature);
                 var volume = EditedValue(CellVolumeField, Data.CellVolume, 1e6);
                 if ((concentrationsChanged || methodChanged) &&
                     (!FWEMath.IsFinite(volume) || volume <= 0 || !FWEMath.IsFinite(cell) || cell < 0
@@ -744,7 +730,7 @@ namespace AnalysisITC
                     Data.SyringeConcentration = new(syringe, syringeSd);
                 if (Changed(CellConcentrationField) || Changed(CellConcentrationErrorField))
                     Data.CellConcentration = new(cell, cellSd);
-                Data.MeasuredTemperature = EditedValue(TemperatureField, Data.MeasuredTemperature);
+                Data.MeasuredTemperature = temperature;
                 if (!string.IsNullOrEmpty(ExperimentNameField.StringValue))
                     Data.Name = ExperimentNameField.StringValue;
                 Data.CellVolume = volume;
@@ -775,8 +761,14 @@ namespace AnalysisITC
 
         partial void Cancel(NSObject sender) => DismissViewController(this);
         bool Changed(NSTextField field) => field.StringValue != originalNumericText[field];
-        double EditedValue(NSTextField field, double original, double scale = 1.0) =>
-            Changed(field) && !string.IsNullOrWhiteSpace(field.StringValue) ? field.DoubleValue / scale : original;
+        double EditedValue(NSTextField field, double original, double scale = 1.0)
+        {
+            if (!Changed(field) || string.IsNullOrWhiteSpace(field.StringValue)) return original;
+            if (!NumericFieldText.TryParse(field.StringValue, out var value))
+                throw new InvalidOperationException($"Enter a valid number for {field.AccessibilityLabel}.");
+            return value / scale;
+        }
+
         internal static DateTime NSDateToDateTime(NSDate date, NSDate time, DateTime original)
         {
             var d = (DateTime)date;

@@ -47,7 +47,9 @@ namespace AnalysisITC.UI.MacOS.CustomViews
         public event EventHandler ValueChanged;
 
         public bool HasBeenAffectedFlag { get; private set; } = false;
-        public bool HasValidInput => InputValueWithErrorField == null || InputValueWithErrorField.HasValidInput;
+        public bool HasValidInput => InputValueWithErrorField == null ||
+            (InputValueWithErrorField.HasValidInput && (Key != AttributeKey.PreboundLigandAffinity ||
+                (InputValueWithErrorField.TryGetValue(out var kd, out _) && kd > 0 && FWEMath.IsFinite(kd))));
 
         public override CGSize IntrinsicContentSize =>
             new CGSize(NSView.NoIntrinsicMetric,
@@ -241,12 +243,6 @@ namespace AnalysisITC.UI.MacOS.CustomViews
                 ControlSize = NSControlSize.Small,
                 Font = NSFont.SystemFontOfSize(NSFont.SmallSystemFontSize),
                 Alignment = NSTextAlignment.Right,
-            };
-            InputField.Formatter = new NSNumberFormatter()
-            {
-                NumberStyle = NSNumberFormatterStyle.None,
-                MaximumFractionDigits = 0,
-                RoundingIncrement = 1
             };
             InputField.AddConstraint(NSLayoutConstraint.Create(InputField, NSLayoutAttribute.Width, NSLayoutRelation.Equal, 1, 80));
             InputField.AddConstraint(NSLayoutConstraint.Create(InputField, NSLayoutAttribute.Height, NSLayoutRelation.Equal, 1, 19));
@@ -567,7 +563,7 @@ namespace AnalysisITC.UI.MacOS.CustomViews
                 return;
             }
 
-            if (InputValueWithErrorField.HasValidInput)
+            if (HasValidInput)
                 InputValueWithErrorField.TextColor = DefaultFieldColor;
         }
 
@@ -720,7 +716,7 @@ namespace AnalysisITC.UI.MacOS.CustomViews
 
             if (InputValueWithErrorField != null)
             {
-                if (!InputValueWithErrorField.TryGetValue(out double val, out double err))
+                if (!HasValidInput || !InputValueWithErrorField.TryGetValue(out double val, out double err))
                     return;
 
                 switch (Option.Key)

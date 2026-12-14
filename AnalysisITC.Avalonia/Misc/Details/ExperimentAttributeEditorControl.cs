@@ -10,6 +10,7 @@ using Avalonia.Controls.Templates;
 using Avalonia.Layout;
 using Avalonia.Media;
 
+using AnalysisITC.Core.Presentation;
 using AnalysisITC.Core.Analysis;
 using AnalysisITC.Core.Application;
 using AnalysisITC.Core.Data;
@@ -296,7 +297,7 @@ namespace AnalysisITC.Avalonia.Details
             editorPanel.Children.Add(enumCombo);
 
             trailingPanel.Children.Add(Label("pH"));
-            doubleBox = Box(attribute.DoubleValue.ToString("G4", CultureInfo.CurrentCulture), 48);
+            doubleBox = Box(attribute.DoubleValue.ToInputText(significantDigits: 4), 48);
             trailingPanel.Children.Add(doubleBox);
             AddValueWithUnit("mM", attribute.ParameterValue.Value * 1000, attribute.ParameterValue.SD * 1000, includeError: false);
         }
@@ -430,7 +431,7 @@ namespace AnalysisITC.Avalonia.Details
                     editorPanel.Children.Add(doubleBox);
                     break;
                 case ExperimentAttribute.AttributeType.Double:
-                    doubleBox = Box(attribute.DoubleValue.ToString("G6", CultureInfo.CurrentCulture), 90);
+                    doubleBox = Box(attribute.DoubleValue.ToInputText(), 90);
                     editorPanel.Children.Add(doubleBox);
                     break;
                 case ExperimentAttribute.AttributeType.String:
@@ -447,13 +448,13 @@ namespace AnalysisITC.Avalonia.Details
         {
             var panel = attribute.Key is AttributeKey.PreboundLigandConc or AttributeKey.Salt
                 or AttributeKey.IonicStrength or AttributeKey.Buffer ? (Panel)trailingPanel : editorPanel;
-            valueBox = Box(value.ToString("G6", CultureInfo.CurrentCulture), 82);
+            valueBox = Box(value.ToInputText(), 82);
             valueBox.TextAlignment = TextAlignment.Right;
             panel.Children.Add(valueBox);
             if (includeError)
             {
                 panel.Children.Add(Label("±"));
-                errorBox = Box(error.ToString("G6", CultureInfo.CurrentCulture), 72);
+                errorBox = Box(error.ToInputText(), 72);
                 errorBox.TextAlignment = TextAlignment.Right;
                 errorBox.PlaceholderText = "SD";
                 panel.Children.Add(errorBox);

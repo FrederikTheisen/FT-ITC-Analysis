@@ -18,6 +18,34 @@ namespace AnalysisITC.Core.Tests;
 [Collection(AnalysisBuilderConstraintCollectionDefinition.Name)]
 public sealed class ExperimentDesignerStateTests
 {
+    [Theory]
+    [InlineData("0.05", 0.05)]
+    [InlineData("0,005", 0.005)]
+    [InlineData("5e-5", 0.00005)]
+    [InlineData("500", 500)]
+    public void ManualVolumeAcceptsPositiveMicroliters(string text, double expected)
+    {
+        Assert.True(ExperimentDesignerState.TryReadInjectionVolumeMicroliters(text, out var volume));
+        Assert.Equal(expected, volume);
+        var summary = ExperimentDesignerState.FormatInjectionVolume(expected / 1_000_000);
+        Assert.Equal(expected, double.Parse(summary, System.Globalization.CultureInfo.CurrentCulture));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("0")]
+    [InlineData("0.")]
+    [InlineData("0,0")]
+    [InlineData("-0.01")]
+    [InlineData("NaN")]
+    [InlineData("Infinity")]
+    [InlineData("1e-320")]
+    [InlineData("1e999")]
+    public void ManualVolumeRequiresPositiveFiniteLiters(string text)
+    {
+        Assert.False(ExperimentDesignerState.TryReadInjectionVolumeMicroliters(text, out _));
+    }
+
     [Fact]
     public void SetupReconstructionKeepsUserValues()
     {

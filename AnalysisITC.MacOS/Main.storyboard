@@ -1180,7 +1180,7 @@ In most cases, interpretation of affinities provided by ITC is straightforward, 
                                                                     </textField>
                                                                     <stepper horizontalHuggingPriority="750" verticalHuggingPriority="750" horizontalCompressionResistancePriority="1000" ambiguous="YES" translatesAutoresizingMaskIntoConstraints="NO" id="tDm-Ld-Stp">
                                                                         <rect key="frame" x="345" y="-4" width="19" height="30"/>
-                                                                        <stepperCell key="cell" continuous="YES" alignment="left" minValue="2" maxValue="10" doubleValue="2" id="tDm-Ld-ScL"/>
+                                                                        <stepperCell key="cell" continuous="YES" alignment="left" minValue="2" maxValue="100" doubleValue="2" id="tDm-Ld-ScL"/>
                                                                     </stepper>
                                                                 </subviews>
                                                                 <edgeInsets key="edgeInsets" left="0.0" right="2" top="0.0" bottom="0.0"/>
@@ -1237,7 +1237,7 @@ In most cases, interpretation of affinities provided by ITC is straightforward, 
                                                                     </textField>
                                                                     <stepper horizontalHuggingPriority="750" verticalHuggingPriority="750" horizontalCompressionResistancePriority="1000" ambiguous="YES" translatesAutoresizingMaskIntoConstraints="NO" id="6HU-ug-BcK">
                                                                         <rect key="frame" x="345" y="-4" width="19" height="30"/>
-                                                                        <stepperCell key="cell" continuous="YES" alignment="left" minValue="1" maxValue="40" doubleValue="16" id="gus-Eq-Gp2"/>
+                                                                        <stepperCell key="cell" continuous="YES" alignment="left" minValue="2" maxValue="100" doubleValue="16" id="gus-Eq-Gp2"/>
                                                                         <connections>
                                                                             <action selector="takeIntegerValueFrom:" target="Ld1-Mg-oyA" id="1Pw-Rv-2DT"/>
                                                                         </connections>
@@ -1288,16 +1288,10 @@ In most cases, interpretation of affinities provided by ITC is straightforward, 
                                                                             <color key="textColor" name="controlTextColor" catalog="System" colorSpace="catalog"/>
                                                                             <color key="backgroundColor" name="textBackgroundColor" catalog="System" colorSpace="catalog"/>
                                                                         </textFieldCell>
-                                                                        <connections>
-                                                                            <action selector="takeFloatValueFrom:" target="MjD-rC-hkL" id="bZI-NR-zxj"/>
-                                                                        </connections>
                                                                     </textField>
                                                                     <stepper horizontalHuggingPriority="750" verticalHuggingPriority="750" horizontalCompressionResistancePriority="1000" ambiguous="YES" translatesAutoresizingMaskIntoConstraints="NO" id="MjD-rC-hkL">
                                                                         <rect key="frame" x="345" y="-4" width="19" height="30"/>
-                                                                        <stepperCell key="cell" continuous="YES" alignment="left" increment="0.25" minValue="0.10000000000000001" maxValue="1.7976931348623157e+308" doubleValue="2" id="Tq2-pX-T6x"/>
-                                                                        <connections>
-                                                                            <action selector="takeFloatValueFrom:" target="WCC-El-oWC" id="Cbz-LJ-pAM"/>
-                                                                        </connections>
+                                                                        <stepperCell key="cell" continuous="YES" alignment="left" increment="0.25" minValue="0" maxValue="1.7976931348623157e+308" doubleValue="2" id="Tq2-pX-T6x"/>
                                                                     </stepper>
                                                                 </subviews>
                                                                 <edgeInsets key="edgeInsets" left="0.0" right="2" top="0.0" bottom="0.0"/>
@@ -2248,7 +2242,7 @@ Gw
                                                 <constraints>
                                                     <constraint firstAttribute="width" constant="150" id="aE9-My-sMZ"/>
                                                 </constraints>
-                                                <sliderCell key="cell" controlSize="mini" continuous="YES" state="on" alignment="left" maxValue="0.5" doubleValue="0.20000000000000001" tickMarkPosition="above" numberOfTickMarks="21" sliderType="linear" id="E6d-HN-qBQ"/>
+                                                <sliderCell key="cell" controlSize="mini" continuous="YES" state="on" alignment="left" maxValue="1" doubleValue="0.20000000000000001" tickMarkPosition="above" numberOfTickMarks="21" sliderType="linear" id="E6d-HN-qBQ"/>
                                                 <connections>
                                                     <action selector="takeFloatValueFrom:" target="Y3b-7N-cgx" id="uar-BV-ciL"/>
                                                     <outlet property="formatter" destination="xZR-aH-qeY" id="8nh-hl-V3K"/>
@@ -2301,7 +2295,7 @@ Gw
                                                 <constraints>
                                                     <constraint firstAttribute="width" constant="150" id="mac-mix2-slider-width"/>
                                                 </constraints>
-                                                <sliderCell key="cell" controlSize="mini" continuous="YES" state="on" alignment="left" maxValue="0.5" doubleValue="0.20000000000000001" tickMarkPosition="above" numberOfTickMarks="21" sliderType="linear" id="mac-mix2-slider-cell"/>
+                                                <sliderCell key="cell" controlSize="mini" continuous="YES" state="on" alignment="left" maxValue="1" doubleValue="0.20000000000000001" tickMarkPosition="above" numberOfTickMarks="21" sliderType="linear" id="mac-mix2-slider-cell"/>
                                                 <connections>
                                                     <action selector="takeFloatValueFrom:" target="mac-mix2-value" id="mac-mix2-slider-action"/>
                                                     <outlet property="formatter" destination="mac-mix2-formatter" id="mac-mix2-slider-formatter"/>
@@ -2352,7 +2346,7 @@ Gw
                                                 <constraints>
                                                     <constraint firstAttribute="width" constant="150" id="mac-mix3-slider-width"/>
                                                 </constraints>
-                                                <sliderCell key="cell" controlSize="mini" continuous="YES" state="on" alignment="left" maxValue="0.5" doubleValue="0.20000000000000001" tickMarkPosition="above" numberOfTickMarks="21" sliderType="linear" id="mac-mix3-slider-cell"/>
+                                                <sliderCell key="cell" controlSize="mini" continuous="YES" state="on" alignment="left" maxValue="1" doubleValue="0.20000000000000001" tickMarkPosition="above" numberOfTickMarks="21" sliderType="linear" id="mac-mix3-slider-cell"/>
                                                 <connections>
                                                     <action selector="takeFloatValueFrom:" target="mac-mix3-value" id="mac-mix3-slider-action"/>
                                                     <outlet property="formatter" destination="mac-mix3-formatter" id="mac-mix3-slider-formatter"/>
@@ -7802,7 +7796,7 @@ IA
                                                                                                             <subviews>
                                                                                                                 <textField focusRingType="none" horizontalHuggingPriority="249" verticalHuggingPriority="751" horizontalCompressionResistancePriority="250" translatesAutoresizingMaskIntoConstraints="NO" id="Sa3-4b-zaC">
                                                                                                                     <rect key="frame" x="-2" y="3" width="176" height="16"/>
-                                                                                                                    <textFieldCell key="cell" lineBreakMode="clipping" title="Figure width" id="kUr-dj-ZyU">
+                                                                                                                    <textFieldCell key="cell" lineBreakMode="clipping" title="Figure width (cm)" id="kUr-dj-ZyU">
                                                                                                                         <font key="font" usesAppearanceFont="YES"/>
                                                                                                                         <color key="textColor" name="secondaryLabelColor" catalog="System" colorSpace="catalog"/>
                                                                                                                         <color key="backgroundColor" name="textBackgroundColor" catalog="System" colorSpace="catalog"/>
@@ -7837,7 +7831,7 @@ IA
                                                                                                             <subviews>
                                                                                                                 <textField focusRingType="none" horizontalHuggingPriority="249" verticalHuggingPriority="751" horizontalCompressionResistancePriority="250" translatesAutoresizingMaskIntoConstraints="NO" id="pI7-WX-PSi">
                                                                                                                     <rect key="frame" x="-2" y="3" width="176" height="16"/>
-                                                                                                                    <textFieldCell key="cell" lineBreakMode="clipping" title="Figure height" id="D5T-7e-ZiG">
+                                                                                                                    <textFieldCell key="cell" lineBreakMode="clipping" title="Figure height (cm)" id="D5T-7e-ZiG">
                                                                                                                         <font key="font" usesAppearanceFont="YES"/>
                                                                                                                         <color key="textColor" name="secondaryLabelColor" catalog="System" colorSpace="catalog"/>
                                                                                                                         <color key="backgroundColor" name="textBackgroundColor" catalog="System" colorSpace="catalog"/>

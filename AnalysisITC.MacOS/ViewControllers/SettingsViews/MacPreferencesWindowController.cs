@@ -1,3 +1,4 @@
+using AnalysisITC.Core.Presentation;
 using AnalysisITC.Core.Application;
 using AnalysisITC.Core.DataReaders;
 using AnalysisITC.UI.MacOS.Drawing;
@@ -234,21 +235,22 @@ namespace AnalysisITC
             NSTextField field,
             string label,
             double minimum,
-            double maximum,
+            double? maximum,
             out double value,
             out PreferencesValidationError error)
         {
             var text = field?.StringValue ?? "";
-            if ((double.TryParse(text, NumberStyles.Float, CultureInfo.CurrentCulture, out value)
-                || double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out value))
-                && value >= minimum && value <= maximum)
+            if (NumericFieldText.TryParse(text, out value)
+                && value >= minimum && value <= (maximum ?? double.MaxValue))
             {
                 error = null;
                 return true;
             }
 
             error = new PreferencesValidationError(
-                $"{label} must be between {minimum:G5} and {maximum:G5}.", field);
+                maximum.HasValue
+                    ? $"{label} must be between {minimum:G5} and {maximum:G5}."
+                    : $"{label} must be finite and at least {minimum:G5}.", field);
             return false;
         }
 
@@ -258,7 +260,7 @@ namespace AnalysisITC
             double baselineValue,
             double displayedBaselineValue,
             double minimum,
-            double maximum,
+            double? maximum,
             out double value,
             out PreferencesValidationError error)
         {
@@ -356,7 +358,7 @@ namespace AnalysisITC
         protected static int SliderIndex(NSSlider slider, int valueCount) =>
             Math.Max(0, Math.Min(valueCount - 1, (int)Math.Round(slider.DoubleValue)));
 
-        protected static string Format(double value) => value.ToString("G6", CultureInfo.CurrentCulture);
+        protected static string Format(double value) => value.ToInputText();
 
         protected static T[] EnumValues<T>() => Enum.GetValues(typeof(T)).Cast<T>().ToArray();
 

@@ -317,8 +317,8 @@ namespace AnalysisITC.UI.MacOS.CustomViews
             {
                 Bordered = false,
                 TranslatesAutoresizingMaskIntoConstraints = false,
-                StringValue = Option.DoubleValue.ToString("F1"),
-                PlaceholderString = Option.DoubleValue.ToString("F1"),
+                StringValue = Option.DoubleValue.ToInputText(significantDigits: 4),
+                PlaceholderString = Option.DoubleValue.ToInputText(significantDigits: 4),
                 BezelStyle = NSTextFieldBezelStyle.Rounded,
                 FocusRingType = NSFocusRingType.None,
                 ControlSize = NSControlSize.Small,
@@ -391,7 +391,7 @@ namespace AnalysisITC.UI.MacOS.CustomViews
 
         NSTextField CreateNumericField(double value, string tooltip) => new NSTextField(new CGRect(0, 0, 70, 19))
         {
-            StringValue = value.ToString("G6"), PlaceholderString = "0", ToolTip = tooltip,
+            StringValue = value.ToInputText(), PlaceholderString = "0", ToolTip = tooltip,
             Alignment = NSTextAlignment.Right, Bezeled = true, Bordered = false,
             BezelStyle = NSTextFieldBezelStyle.Rounded, DrawsBackground = true,
             TranslatesAutoresizingMaskIntoConstraints = false, ControlSize = NSControlSize.Small,

@@ -576,13 +576,13 @@ namespace AnalysisITC.UI.MacOS.CustomViews
             if (Parameter.Key.GetProperties().ParentType == ParameterType.Affinity1)
             {
                 var number = AppSettings.DefaultConcentrationUnit.GetProperties().Mod / Math.Pow(10, value);
-                return Convert.ToDouble(String.Format("{0:G3}", number)).ToString();
+                return number.ToInputText(significantDigits: 3);
             }
 
             if (UsesEnergyScale(Parameter.Key))
-                return new Energy(value).ToString(DisplayEnergyUnit, "G3", withunit: false);
+                return Energy.ConvertFromJoule(value, DisplayEnergyUnit).ToInputText(significantDigits: 3);
 
-            return value.ToString("F3");
+            return value.ToDetailInputText();
         }
 
         void SetInputField(string s, bool forceInput = false)

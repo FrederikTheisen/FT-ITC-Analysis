@@ -517,13 +517,6 @@ namespace AnalysisITC
 
         void WireOptionChanges()
         {
-            ConfigureNumberField(plotWidthField, 1, 20, 1);
-            ConfigureNumberField(plotHeightField, 2, 28, 1);
-            ConfigureNumberField(fontSizeField, 5, 24, 1);
-            ConfigureNumberField(symbolSizeField, 3, 14, 1);
-            ConfigureNumberField(columnsField, 1, 6, 0);
-            ConfigureNumberField(rowsField, 1, 10, 0);
-
             WireNumberControl(plotWidthField, plotWidthStepper, false);
             WireNumberControl(plotHeightField, plotHeightStepper, false);
             WireNumberControl(fontSizeField, fontSizeStepper, false);
@@ -539,10 +532,10 @@ namespace AnalysisITC
 
         void ApplyDefaults()
         {
-            plotWidthField.StringValue = defaults.PlotWidthCentimeters.ToString("G6", CultureInfo.CurrentCulture);
-            plotHeightField.StringValue = defaults.PlotHeightCentimeters.ToString("G6", CultureInfo.CurrentCulture);
-            fontSizeField.StringValue = defaults.FontSize.ToString("G6", CultureInfo.CurrentCulture);
-            symbolSizeField.StringValue = defaults.SymbolSize.ToString("G6", CultureInfo.CurrentCulture);
+            plotWidthField.StringValue = defaults.PlotWidthCentimeters.ToInputText();
+            plotHeightField.StringValue = defaults.PlotHeightCentimeters.ToInputText();
+            fontSizeField.StringValue = defaults.FontSize.ToInputText();
+            symbolSizeField.StringValue = defaults.SymbolSize.ToInputText();
             columnsField.StringValue = defaults.Columns.ToString(CultureInfo.CurrentCulture);
             rowsField.StringValue = defaults.Rows.ToString(CultureInfo.CurrentCulture);
             plotWidthStepper.DoubleValue = defaults.PlotWidthCentimeters;
@@ -788,13 +781,13 @@ namespace AnalysisITC
             double symbolSize = 0;
             int columns = 0;
             int rows = 0;
-            if (!TryParseDouble(plotWidthField.StringValue, out width))
+            if (!NumericFieldText.TryParse(plotWidthField.StringValue, out width))
                 error = "Enter a valid plot width.";
-            else if (!TryParseDouble(plotHeightField.StringValue, out height))
+            else if (!NumericFieldText.TryParse(plotHeightField.StringValue, out height))
                 error = "Enter a valid plot height.";
-            else if (!TryParseDouble(fontSizeField.StringValue, out fontSize))
+            else if (!NumericFieldText.TryParse(fontSizeField.StringValue, out fontSize))
                 error = "Enter a valid base font size.";
-            else if (!TryParseDouble(symbolSizeField.StringValue, out symbolSize))
+            else if (!NumericFieldText.TryParse(symbolSizeField.StringValue, out symbolSize))
                 error = "Enter a valid data point size.";
             else if (!TryParseInt(columnsField.StringValue, out columns))
                 error = "Enter a valid number of columns.";
@@ -1126,38 +1119,21 @@ namespace AnalysisITC
             return new SupportingFigureCanvasWindowController(SnapshotFinalFigureOptions(), selected, selectionState);
         }
 
-        void ConfigureNumberField(NSTextField field, double minimum, double maximum, int fractionDigits)
-        {
-            field.Formatter = new NSNumberFormatter
-            {
-                NumberStyle = NSNumberFormatterStyle.Decimal,
-                Minimum = NSNumber.FromDouble(minimum),
-                Maximum = NSNumber.FromDouble(maximum),
-                AllowsFloats = fractionDigits > 0,
-                MinimumFractionDigits = 0,
-                MaximumFractionDigits = fractionDigits,
-            };
-        }
-
         void WireNumberControl(NSTextField field, NSStepper stepper, bool integer)
         {
             field.Changed += (sender, e) =>
             {
-                if (TryParseDouble(field.StringValue, out var value)) stepper.DoubleValue = value;
+                if (NumericFieldText.TryParse(field.StringValue, out var value)) stepper.DoubleValue = value;
                 SchedulePreview();
             };
             stepper.Activated += (sender, e) =>
             {
                 field.StringValue = integer
                     ? stepper.IntValue.ToString(CultureInfo.CurrentCulture)
-                    : stepper.DoubleValue.ToString("0.#", CultureInfo.CurrentCulture);
+                    : stepper.DoubleValue.ToInputText();
                 SchedulePreview();
             };
         }
-
-        static bool TryParseDouble(string text, out double value)
-            => double.TryParse(text, NumberStyles.Float, CultureInfo.CurrentCulture, out value)
-                || double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out value);
 
         static bool TryParseInt(string text, out int value)
             => int.TryParse(text, NumberStyles.Integer, CultureInfo.CurrentCulture, out value)

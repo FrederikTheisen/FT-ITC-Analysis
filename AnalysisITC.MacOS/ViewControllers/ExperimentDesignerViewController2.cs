@@ -44,7 +44,7 @@ namespace AnalysisITC
         private const int DefaultTandemSegmentCount = 2;
         private const double MicroliterToLiter = 1.0 / 1000000.0;
         private const double LiterToMicroliter = 1000000.0;
-        private const double DefaultManualInjectionVolumeMicroliters = 2.0;
+        private bool invalidInjectionVolume;
         private const double DefaultNoiseMultiplier = 1.0;
         private double SmallInjectionVolume = 0.5 / 1000000.0;
 
@@ -70,9 +70,11 @@ namespace AnalysisITC
         private bool UseSmallFirstInjection => SmallInitialInjCheckmark.State == NSCellStateValue.On;
         private bool UseSimulatedNoise => SimulateNoiseControl.State == NSCellStateValue.On;
         private bool UseTandemExperiment => TandemExperimentControl?.State == NSCellStateValue.On;
-        private int TandemSegmentCount => UseTandemExperiment ? Math.Max(TandemSegmentCountField?.IntValue ?? DefaultTandemSegmentCount, 2) : 1;
+        private int RequestedSegmentCount => Math.Clamp(TandemSegmentCountField?.IntValue ?? DefaultTandemSegmentCount,
+            2, ExperimentDesignerState.MaximumSegments);
+        private int TandemSegmentCount => UseTandemExperiment ? RequestedSegmentCount : 1;
         private bool UseAutoInjectionVolume => AutoVolume?.State != NSCellStateValue.Off;
-        private int InjectionCount => Math.Max(InjectionCountField?.IntValue ?? 2, 2);
+        private int InjectionCount => Math.Clamp(InjectionCountField?.IntValue ?? 2, 2, ExperimentDesignerState.MaximumInjectionsPerSegment);
         private double NoiseMultiplier => NoiseLevelSlider?.DoubleValue ?? DefaultNoiseMultiplier;
 
         public ExperimentDesignerViewController2 (IntPtr handle) : base (handle)
@@ -99,6 +101,7 @@ namespace AnalysisITC
             }
 
             InjectionCountField.Changed += InjectionCountField_Changed;
+            InjectionCountField.EditingEnded += (_, _) => InjectionCountField.IntValue = InjectionCount;
             InjectionCountStepper.Activated += InjectionCountStepper_Activated;
             SetupInjectionVolumeControlEvents();
             SetupTandemExperimentControlEvents();
@@ -109,7 +112,7 @@ namespace AnalysisITC
 
             SetupExperiment();
             MacAnalysisProgressCoordinator.EnsureCreated();
-            calculationControls = new MacCalculationControls(() => new[] { ApplyModelButton });
+            calculationControls = new MacCalculationControls(() => new[] { ApplyModelButton }, RefreshFitAvailability);
         }
 
         public override void ViewDidAppear()
@@ -134,7 +137,9 @@ namespace AnalysisITC
                 InjectionVolumeField.Changed += InjectionVolumeField_Changed;
             if (InjectionVolumeStepper != null)
             {
+                InjectionVolumeStepper.MinValue = 0;
                 InjectionVolumeStepper.MaxValue = double.MaxValue;
+                InjectionVolumeStepper.ValueWraps = false;
                 InjectionVolumeStepper.Activated += InjectionVolumeStepper_Activated;
             }
 
@@ -152,7 +157,10 @@ namespace AnalysisITC
             if (TandemExperimentControl != null)
                 TandemExperimentControl.Activated += TandemExperimentControl_Activated;
             if (TandemSegmentCountField != null)
+            {
                 TandemSegmentCountField.Changed += TandemSegmentCountField_Changed;
+                TandemSegmentCountField.EditingEnded += (_, _) => TandemSegmentCountField.IntValue = RequestedSegmentCount;
+            }
             if (TandemSegmentCountStepper != null)
                 TandemSegmentCountStepper.Activated += TandemSegmentCountStepper_Activated;
         }
@@ -166,9 +174,10 @@ namespace AnalysisITC
         {
             if (TandemSegmentCountField == null || TandemSegmentCountStepper == null) return;
 
-            var value = Math.Max(TandemSegmentCountField.IntValue, 2);
-            TandemSegmentCountField.IntValue = value;
-            TandemSegmentCountStepper.IntValue = value;
+            // Keep a leading 1 editable while typing 10–19 or 100.
+            TandemSegmentCountStepper.IntValue = RequestedSegmentCount;
+            if (TandemSegmentCountField.IntValue > ExperimentDesignerState.MaximumSegments)
+                TandemSegmentCountField.IntValue = ExperimentDesignerState.MaximumSegments;
 
             SetupExperiment();
         }
@@ -264,7 +273,9 @@ namespace AnalysisITC
 
         private void InjectionCountField_Changed(object sender, EventArgs e)
         {
-            InjectionCountStepper.IntValue = InjectionCountField.IntValue;
+            InjectionCountStepper.IntValue = InjectionCount;
+            if (InjectionCountField.IntValue > ExperimentDesignerState.MaximumInjectionsPerSegment)
+                InjectionCountField.IntValue = InjectionCount;
             UpdateInjectionVolumeControls(InjectionCount);
 
             SetupExperiment();
@@ -272,8 +283,6 @@ namespace AnalysisITC
 
         private void InjectionVolumeField_Changed(object sender, EventArgs e)
         {
-            SyncManualInjectionVolumeFromField();
-
             SetupExperiment();
         }
 
@@ -281,6 +290,12 @@ namespace AnalysisITC
         {
             if (InjectionVolumeStepper == null) return;
 
+            if (InjectionVolumeStepper.DoubleValue <= 0)
+            {
+                if (ExperimentDesignerState.TryReadInjectionVolumeMicroliters(InjectionVolumeField.StringValue, out var previous))
+                    InjectionVolumeStepper.DoubleValue = previous;
+                return;
+            }
             SetInjectionVolumeControlValues(InjectionVolumeStepper.DoubleValue);
 
             SetupExperiment();
@@ -343,7 +358,13 @@ namespace AnalysisITC
             data.SyringeConcentration = SyringeConcentration;
 
             int injcount = InjectionCount;
-            double volume = GetInjectionVolume(injcount);
+            if (!TryGetInjectionVolume(injcount, out var volume))
+            {
+                invalidInjectionVolume = true;
+                InjectionInfoField.StringValue = ExperimentDesignerState.InvalidInjectionVolume;
+                RefreshFitAvailability();
+                return;
+            }
 
             var segments = new List<TandemConcatenation.TandemInjectionSegment>();
 
@@ -385,20 +406,40 @@ namespace AnalysisITC
 
             Data = data;
             Factory = factory;
+            invalidInjectionVolume = false;
 
             SetInjectionDescription();
 
             ModelControl.Enabled = true;
 
             SetupModelControls();
+            RefreshFitAvailability();
         }
 
-        private double GetInjectionVolume(int injcount)
+        private bool HasValidDesignerInput => !invalidInjectionVolume && OptionControls.All(option => option.HasValidInput);
+
+        private void RefreshFitAvailability()
+        {
+            if (ApplyModelButton != null && !ProcessingActivity.IsBusy && !_isrunning)
+                ApplyModelButton.Enabled = HasValidDesignerInput;
+        }
+
+        private bool TryGetInjectionVolume(int injcount, out double volume)
         {
             if (UseAutoInjectionVolume)
-                return CalculateAutomaticInjectionVolume(injcount);
+            {
+                volume = CalculateAutomaticInjectionVolume(injcount);
+                return true;
+            }
 
-            return GetManualInjectionVolumeMicroliters() * MicroliterToLiter;
+            volume = 0;
+            if (!ExperimentDesignerState.TryReadInjectionVolumeMicroliters(InjectionVolumeField.StringValue, out var microliters))
+                return false;
+
+            // Updating the stepper must not rewrite a decimal still being typed.
+            if (InjectionVolumeStepper != null) InjectionVolumeStepper.DoubleValue = microliters;
+            volume = microliters * MicroliterToLiter;
+            return true;
         }
 
         private double CalculateAutomaticInjectionVolume(int injcount)
@@ -416,8 +457,6 @@ namespace AnalysisITC
 
             if (auto)
                 SetInjectionVolumeControlValues(CalculateAutomaticInjectionVolume(injcount) * LiterToMicroliter);
-            else
-                SyncManualInjectionVolumeFromField();
 
             if (InjectionVolumeField != null)
                 InjectionVolumeField.Enabled = !auto;
@@ -425,32 +464,12 @@ namespace AnalysisITC
                 InjectionVolumeStepper.Enabled = !auto;
         }
 
-        private void SyncManualInjectionVolumeFromField()
-        {
-            if (InjectionVolumeField == null) return;
-
-            SetInjectionVolumeControlValues(ValidateInjectionVolumeMicroliters(InjectionVolumeField.DoubleValue));
-        }
-
-        private double GetManualInjectionVolumeMicroliters()
-        {
-            return ValidateInjectionVolumeMicroliters(InjectionVolumeField?.DoubleValue ?? DefaultManualInjectionVolumeMicroliters);
-        }
-
         private void SetInjectionVolumeControlValues(double volumeMicroliters)
         {
             if (InjectionVolumeField != null)
-                InjectionVolumeField.DoubleValue = volumeMicroliters;
+                InjectionVolumeField.StringValue = volumeMicroliters.ToInputText(System.Globalization.CultureInfo.InvariantCulture, significantDigits: 15);
             if (InjectionVolumeStepper != null)
                 InjectionVolumeStepper.DoubleValue = volumeMicroliters;
-        }
-
-        private double ValidateInjectionVolumeMicroliters(double volumeMicroliters)
-        {
-            var min = InjectionVolumeStepper?.MinValue ?? 0.1;
-            var value = volumeMicroliters > 0 ? volumeMicroliters : DefaultManualInjectionVolumeMicroliters;
-
-            return Math.Max(value, min);
         }
 
         private TandemConcatenation.BackMixingSettings CreateDesignerTandemBackMixingSettings()
@@ -472,13 +491,16 @@ namespace AnalysisITC
             for (int i = 0; i < Data.Injections.Count; i++)
             {
                 var curr = Data.Injections[i];
+                var amount = UseAutoInjectionVolume
+                    ? (LiterToMicroliter * curr.Volume).ToString("F1")
+                    : ExperimentDesignerState.FormatInjectionVolume(curr.Volume);
                 var next = i < Data.InjectionCount - 1 ? Data.Injections[i + 1] : null;
                 var prev = i > 0 ? Data.Injections[i - 1] : null;
 
                 if (Data.Injections.Where(inj => inj.ID > i).All(inj => inj.Volume == curr.Volume))
                 {
                     // All subsequent are identical, finish up
-                    injdescription += "#" + (i + 1).ToString() + "-" + Data.Injections.Count.ToString() + ": " + (1000000 * curr.Volume).ToString("F1") + " µl, ";
+                    injdescription += "#" + (i + 1).ToString() + "-" + Data.Injections.Count.ToString() + ": " + amount + " µL, ";
                     break;
                 }
                 else if (next != null && curr.Volume == next.Volume)
@@ -494,14 +516,14 @@ namespace AnalysisITC
                         if (next == null || curr.Volume != next.Volume) break;
                     }
 
-                    row += $"{i + 1}: {1000000 * curr.Volume:F1} µl, ";
+                    row += $"{i + 1}: {amount} µL, ";
 
                     injdescription += row;
                 }
                 else if (next != null && curr.Volume != next.Volume)
-                    injdescription += "#" + (i + 1).ToString() + ": " + (1000000 * curr.Volume).ToString("F1") + " µl, ";
+                    injdescription += "#" + (i + 1).ToString() + ": " + amount + " µL, ";
                 else if (prev != null && curr.Volume != prev.Volume)
-                    injdescription += "#" + (i + 1).ToString() + ": " + (1000000 * curr.Volume).ToString("F1") + " µl, ";
+                    injdescription += "#" + (i + 1).ToString() + ": " + amount + " µL, ";
             }
 
             injdescription = injdescription.Substring(0, injdescription.Length - 2);
@@ -606,6 +628,8 @@ namespace AnalysisITC
         private void OptionControl_ValueChanged(object sender, EventArgs e)
         {
             if (_isrunning || Factory == null) return;
+            RefreshFitAvailability();
+            if (sender is OptionAdjustmentView option && !option.HasValidInput) return;
 
             var parameterKeys = Factory.GetExposedParameters().Select(par => par.Key).ToList();
             ApplyDesignerOptionsToFactory();
@@ -640,7 +664,7 @@ namespace AnalysisITC
 
         private void UpdateSyntheticData()
         {
-            if (_isrunning || Factory == null) return;
+            if (_isrunning || !HasValidDesignerInput || Factory == null) return;
 
             // Generation values come from the designer state, which also replaces values a
             // previous fit wrote to the model.
@@ -690,7 +714,7 @@ namespace AnalysisITC
 
         private void FitSyntheticData()
         {
-            if (_isrunning || Factory == null || Data?.Model == null) return;
+            if (_isrunning || !HasValidDesignerInput || Factory == null || Data?.Model == null) return;
             using var activity = ProcessingActivity.TryBegin();
             if (activity == null) return;
             using var ownership = activity.Enter();

@@ -58,6 +58,50 @@ public sealed class ExperimentDesignerRetentionTests
         });
     }
 
+    [AvaloniaFact]
+    public void ManualVolumePreservesDraftsAndUsesSubTenthMicroliters()
+    {
+        WithWindow(window =>
+        {
+            window.AutoVolumeCheckForTesting.IsChecked = false;
+            var box = window.InjectionVolumeBoxForTesting;
+            var previous = window.GenerationFactoryForTesting;
+            foreach (var draft in new[] { "", "0", "0.", "0.0", "-1", "NaN", "Infinity" })
+            {
+                box.Text = draft;
+                PressEnter(box);
+                Assert.Equal(draft, box.Text);
+                Assert.Same(previous, window.GenerationFactoryForTesting);
+                Assert.False(window.FitButtonForTesting.IsEnabled);
+            }
+
+            foreach (var text in new[] { "0.050", "0,05" })
+            {
+                box.Text = text;
+                PressEnter(box);
+                Assert.Equal(text, box.Text);
+                Assert.True(window.FitButtonForTesting.IsEnabled);
+                var injections = window.GenerationFactoryForTesting!.Model.Data.Injections;
+                Assert.Equal(5e-7, injections[0].Volume, 15);
+                Assert.All(injections.Skip(1), injection => Assert.Equal(5e-8, injection.Volume, 15));
+            }
+        });
+    }
+
+    [AvaloniaFact]
+    public void DesignerLimitsEachLoadAndTheNumberOfLoadsToOneHundred()
+    {
+        WithWindow(window =>
+        {
+            window.InjectionCountStepperForTesting.Value = 101;
+            Assert.Equal(100, window.GenerationFactoryForTesting!.Model.Data.Injections.Count);
+            window.InjectionCountStepperForTesting.Value = 2;
+            window.TandemCheckForTesting.IsChecked = true;
+            window.TandemSegmentCountStepperForTesting.Value = 101;
+            Assert.Equal(200, window.GenerationFactoryForTesting!.Model.Data.Injections.Count);
+        });
+    }
+
     public static IEnumerable<object[]> DesignerModels() =>
         AnalysisModelAttribute.GetAll().Select(model => new object[] { model });
 

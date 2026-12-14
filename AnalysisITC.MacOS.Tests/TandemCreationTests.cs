@@ -48,6 +48,7 @@ static class TandemCreationTests
             SynchronizationContext.SetSynchronizationContext(new CapturingContext(cocoaContext));
             Check(NSThread.IsMain, "harness must run on the main thread");
             DocumentDirtyTracker.Initialize();
+            ManualMixingRange(args[1]);
             SourceEligibility();
             CreationFailure(mode: 2, criterion: 0);
             CreationFailure(mode: 2, criterion: 1);
@@ -83,6 +84,31 @@ static class TandemCreationTests
             PlatformServices.RegisterMainThreadDispatcher(dispatcher);
             PlatformServices.RegisterAppNotificationService(notificationService);
             SynchronizationContext.SetSynchronizationContext(context);
+        }
+    }
+
+    static void ManualMixingRange(string storyboardPath)
+    {
+        new Class(typeof(ExperimentMergerViewController));
+        new Class(typeof(ToggleSelectTableView));
+        new Class(typeof(ExperimentMergerListViewCell));
+        using (var resources = NSBundle.FromPath(System.IO.Path.GetDirectoryName(storyboardPath)))
+        using (var storyboard = NSStoryboard.FromName("Main", resources))
+        using (var controller = (ExperimentMergerViewController)storyboard.InstantiateControllerWithIdentifier("NSViewController-Z6E-PS-hGv"))
+        {
+            Check(controller.View != null, "merger view loads");
+            foreach (var prefix in new[] { "", "Second", "Third" })
+            {
+                var slider = Outlet<NSSlider>(controller, prefix + "BackMixingSliderControl");
+                var label = Outlet<NSTextField>(controller, prefix + "BackMixFracLabel");
+                foreach (var fraction in new[] { 0.0, 0.75, 1.0 })
+                {
+                    slider.DoubleValue = fraction;
+                    slider.SendAction(slider.Action, slider.Target);
+                    Check(slider.DoubleValue == fraction && label.DoubleValue == fraction,
+                        prefix + " manual back-mixing slider and label should accept " + fraction);
+                }
+            }
         }
     }
 

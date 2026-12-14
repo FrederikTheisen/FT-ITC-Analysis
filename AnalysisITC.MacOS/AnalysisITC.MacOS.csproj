@@ -400,6 +400,7 @@
     <Compile Include="ExportAccessoryViewController.designer.cs">
       <DependentUpon>ExportAccessoryViewController.cs</DependentUpon>
     </Compile>
+    <Compile Include="CustomViews\NumericFieldText.cs" />
     <Compile Include="CustomViews\OptionAdjustmentView.cs" />
     <Compile Include="AnalysisResultValidityPresentation.cs" />
     <Compile Include="MacStrings.cs" />

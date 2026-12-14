@@ -201,6 +201,22 @@ public sealed class SupportingFigureCanvasWindowTests
     }
 
     [AvaloniaFact]
+    public void FigureSizeEditorsKeepEnteredPrecision()
+    {
+        var window = new SupportingFigureCanvasWindow(new PublicationFigureOptions(), null);
+        try
+        {
+            window.Show();
+            foreach (var stepper in new[] { window.FontSizeStepperForTesting, window.SymbolSizeStepperForTesting })
+            {
+                stepper.Value = 7.125m;
+                Assert.Equal(7.125m.ToString(stepper.NumberFormat), stepper.Text);
+            }
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
     public void StepperValuesAndWeightSelectionDriveCanvasOptions()
     {
         Dispatcher.UIThread.Invoke(() =>

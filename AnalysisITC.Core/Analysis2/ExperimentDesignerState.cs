@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 
 using AnalysisITC.Core.Analysis.Models;
@@ -18,6 +19,22 @@ namespace AnalysisITC.Core.Analysis
     /// </summary>
     internal sealed class ExperimentDesignerState
     {
+        internal const int MaximumInjectionsPerSegment = 100;
+        internal const int MaximumSegments = 100;
+        internal const string InvalidInjectionVolume = "Enter a finite injection volume greater than 0 µL.";
+
+        internal static bool TryReadInjectionVolumeMicroliters(string text, out double volume)
+        {
+            return double.TryParse(text?.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out volume)
+                && volume * 1e-6 > 0 && !double.IsInfinity(volume);
+        }
+
+        internal static string FormatInjectionVolume(double liters)
+        {
+            var microliters = liters * 1e6;
+            return microliters.ToString("G6", CultureInfo.CurrentCulture);
+        }
+
         internal const double DefaultEnthalpy = -30000;
         internal const double DefaultNValue = 1;
 

@@ -54,6 +54,10 @@ static class DetailsValuePreservationTests
         Run("missing parameter", MissingParameter);
         Run("asymmetric interval with exact display", ExactDisplayUncertainty);
         Run("main concentration uncertainty", MainConcentrationUncertainty);
+        Run("edit concentrations and SDs above 10 mM", HighConcentrationEdit);
+        Run("append a zero after leaving a concentration field", AppendConcentrationDigit);
+        Run("preserve decimal edits and zero", DecimalEdits);
+        Run("reject invalid numeric edits", InvalidNumericEdits);
         Run("tandem merge block above comments", TandemMergeDetails);
         Run("ordinary experiment omits merge block", () => NoTandemProvenance(false));
         Run("older tandem without provenance omits merge block", () => NoTandemProvenance(true));
@@ -421,6 +425,100 @@ static class DetailsValuePreservationTests
         }
         Same(cell, data.CellConcentration);
         Same(syringe, data.SyringeConcentration);
+    }
+
+    static void HighConcentrationEdit()
+    {
+        var data = Data();
+        using (var controller = Controller(data))
+        {
+            Field<NSTextField>(controller, "CellConcentrationField").StringValue = "150000";
+            Field<NSTextField>(controller, "CellConcentrationErrorField").StringValue = "12000";
+            Field<NSTextField>(controller, "SyringeConcentrationField").StringValue = "200000";
+            Field<NSTextField>(controller, "SyringeConcentrationErrorField").StringValue = "15000";
+            Apply(controller);
+        }
+        Same(new FloatWithError(0.150, 0.012), data.CellConcentration);
+        Same(new FloatWithError(0.200, 0.015), data.SyringeConcentration);
+    }
+
+    static void AppendConcentrationDigit()
+    {
+        var data = Data();
+        var names = new[] { "CellConcentrationField", "SyringeConcentrationField",
+            "CellConcentrationErrorField", "SyringeConcentrationErrorField" };
+        using (var controller = Controller(data))
+        using (var window = new NSWindow(new CGRect(0, 0, 720, 600), NSWindowStyle.Titled, NSBackingStore.Buffered, false))
+        {
+            window.ContentView = controller.View;
+            foreach (var name in names)
+            {
+                var field = Field<NSTextField>(controller, name);
+                Check(window.MakeFirstResponder(field), name + " could not start editing");
+                var editor = (NSTextView)field.CurrentEditor;
+                editor.SelectAll(field);
+                editor.InsertText(new NSString("10000"));
+                Check(window.MakeFirstResponder(null), name + " could not end editing");
+                Check(field.StringValue == "10000", name + " rewrote 10000 as " + field.StringValue);
+                Check(window.MakeFirstResponder(field), name + " could not resume editing");
+                editor = (NSTextView)field.CurrentEditor;
+                editor.SelectedRange = new NSRange(editor.String.Length, 0);
+                editor.InsertText(new NSString("0"));
+                Check(window.MakeFirstResponder(null) && field.StringValue == "100000", name + " could not append zero");
+            }
+            Apply(controller);
+        }
+        Same(new FloatWithError(0.1, 0.1), data.CellConcentration);
+        Same(new FloatWithError(0.1, 0.1), data.SyringeConcentration);
+        using (var reopened = Controller(data))
+            foreach (var name in names)
+                Check(Field<NSTextField>(reopened, name).StringValue == "100000", name + " grouped on reopen");
+    }
+
+    static void DecimalEdits()
+    {
+        var data = Data();
+        using (var controller = Controller(data))
+        {
+            Field<NSTextField>(controller, "CellConcentrationField").StringValue = "0";
+            Field<NSTextField>(controller, "CellConcentrationErrorField").StringValue = "0";
+            Field<NSTextField>(controller, "SyringeConcentrationField").StringValue = "0.0004";
+            Field<NSTextField>(controller, "SyringeConcentrationErrorField").StringValue = "1e-5";
+            Field<NSTextField>(controller, "CellVolumeField").StringValue = "12500";
+            Field<NSTextField>(controller, "TemperatureField").StringValue = "12.34567";
+            Apply(controller);
+        }
+        Check(data.CellConcentration.Value == 0 && data.CellConcentration.SD == 0, "zero concentration or SD was lost");
+        Check(Math.Abs(data.SyringeConcentration.Value - 4e-10) < 1e-22 &&
+            Math.Abs(data.SyringeConcentration.SD - 1e-11) < 1e-23, "small concentrations lost precision");
+        using (var reopened = Controller(data))
+        {
+            Check(Field<NSTextField>(reopened, "CellVolumeField").StringValue == "12500", "grouped cell volume");
+            Check(Field<NSTextField>(reopened, "TemperatureField").StringValue == "12.346", "temperature display was not compact");
+            Check(data.MeasuredTemperature == 12.34567, "compact display rounded the stored temperature");
+            Check(Field<NSTextField>(reopened, "SyringeConcentrationField").StringValue == "0.0004", "rounded concentration");
+        }
+    }
+
+    static void InvalidNumericEdits()
+    {
+        var data = Data();
+        var original = data.SyringeConcentration;
+        using (var controller = Controller(data))
+        {
+            var field = Field<NSTextField>(controller, "SyringeConcentrationField");
+            foreach (var invalid in new[] { "-1", "NaN", "Infinity", "12abc", "1,2.3" })
+            {
+                field.StringValue = invalid;
+                RejectApply(controller, null);
+                Same(original, data.SyringeConcentration);
+                Check(field.StringValue == invalid, "invalid draft changed");
+            }
+            field.StringValue = "100000";
+            Field<NSTextField>(controller, "TemperatureField").StringValue = "bad";
+            RejectApply(controller, null);
+            Same(original, data.SyringeConcentration);
+        }
     }
 
     static void InvalidCompetitorEdit(string field, string text)

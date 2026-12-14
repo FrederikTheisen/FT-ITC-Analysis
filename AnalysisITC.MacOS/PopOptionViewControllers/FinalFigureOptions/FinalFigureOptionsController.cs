@@ -823,7 +823,8 @@ namespace AnalysisITC
         {
             if (field == null) return;
 
-            if (valid) field.StringValue = value.ToString("R", CultureInfo.CurrentCulture) + " cm";
+            if (valid && (!TryParseCentimeterValue(field, minimum, maximum, out var current) || current != value))
+                field.StringValue = value.ToString("R", CultureInfo.CurrentCulture);
             field.TextColor = valid ? NSColor.ControlText : NSColor.SystemRed;
             field.ToolTip = valid ? tooltip : $"Use {minimum}–{maximum} cm; decimal point or comma";
         }
@@ -861,9 +862,8 @@ namespace AnalysisITC
             if (field == null) return;
 
             field.PlaceholderString = "Auto";
-            field.StringValue = value.HasValue
-                ? value.Value.ToString("G4", CultureInfo.CurrentCulture)
-                : "";
+            if (value.HasValue && ReadOptionalDouble(field) == value) return;
+            field.StringValue = value.HasValue ? value.Value.ToInputText(significantDigits: 4) : "";
         }
 
         static double? ReadOptionalDouble(NSTextField field)

@@ -31,7 +31,18 @@ static class SupportingFigureCanvasTests
             var composition = Composition(window);
             composition.Clear();
             composition.AddRange(new[] { second, first });
-            Field<NSTextField>(window, "plotWidthField").StringValue = "6";
+            foreach (var name in new[] { "plotWidthField", "plotHeightField", "fontSizeField", "symbolSizeField", "columnsField", "rowsField" })
+                Check(Field<NSTextField>(window, name).Formatter == null, name + " rewrites numeric input");
+            var width = Field<NSTextField>(window, "plotWidthField");
+            width.StringValue = "6.1250";
+            Check(Options(window).PlotWidthCentimeters == 6.125 && width.StringValue == "6.1250", "Plot width lost precision");
+            foreach (var invalid in new[] { "NaN", "Infinity", "0", "21" })
+            {
+                width.StringValue = invalid;
+                Check(!(bool)window.GetType().GetMethod("TryCurrentCanvasOptions", Instance).Invoke(window, new object[] { null, null })
+                    && width.StringValue == invalid, "Invalid width must be rejected without rewriting it");
+            }
+            width.StringValue = "6";
             Field<NSTextField>(window, "plotHeightField").StringValue = "8";
             Field<NSTextField>(window, "columnsField").StringValue = "2";
             Field<NSTextField>(window, "rowsField").StringValue = "4";

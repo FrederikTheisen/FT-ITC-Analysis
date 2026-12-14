@@ -495,7 +495,7 @@ Use **File > Export**, context menus, or the result exporter for data and figure
 Figures use current processing. After changing baselines or integration regions, rerun the fit before exporting; processing edits do not automatically refit curves. Supporting Figure retains its sources and layout during the current document session.
 
 ## Experiment designer
-Use the \designer to check a proposed titration before collecting data. Select the instrument, cell and syringe concentrations, injection count, volume mode, and optional small first injection. Volumes can be entered manually or calculated from syringe capacity. TA presets distinguish Nano ITC and Affinity ITC in low- and standard-volume configurations. Cell-volume defaults are representative effective volumes. Nano ITC low volume uses a 50 µL syringe; the other TA presets use 250 µL.
+Use the \designer to check a proposed titration before collecting data. Select the instrument, cell and syringe concentrations, injection count (2–100 per load), volume mode, and optional small first injection. Enter a positive volume in µL (for example, 0.05) or calculate it from syringe capacity. TA presets distinguish Nano ITC and Affinity ITC in low- and standard-volume configurations. Cell-volume defaults are representative effective volumes. Nano ITC low volume uses a 50 µL syringe; the other TA presets use 250 µL.
 
 Choose a model and adjust parameters to inspect the predicted titration. Enable **Simulate noise** and set **Noise level** to explore its effect. Fit the simulated data to examine whether the design may constrain the model.
 
@@ -503,7 +503,7 @@ For Competitive Binding, enter total competitor concentration and dissociation c
 
 # Tandem designs
 
-Tandem mode repeats the injection series for each syringe load, with a small first injection at each segment start when enabled. Concentrations advance between segments using the tandem back-mixing model; see **Tandem experiments** for its assumptions.
+Tandem mode repeats the injection series for 2–100 syringe loads, including the first load. If enabled, the small first injection counts toward each load’s injection count. Concentrations advance between segments using the tandem back-mixing model; see **Tandem experiments** for its assumptions.
 
 ## Buffer subtraction
 Select a reference buffer experiment and one or more targets in the Buffer Subtraction tool, then apply the correction. Original integrated heats remain stored and raw files are unchanged.
@@ -535,7 +535,7 @@ Tandem experiments can be collected by refilling the syringe while leaving the c
 Complete baseline correction on each source before opening the merger. The merger joins the corrected traces, applies a zero baseline, integrates the copied windows, and locks processing. To recalculate Auto back-mixing after changing an integration window, edit the source experiment and rerun the merge.
 Source experiments must have no buffer subtraction. Remove any buffer-subtraction attribute in **Experiment Details** before merging or scanning, in every merger mode.
 **MicroCal Concat** joins the segments without back-mixing, using the selected injection bookkeeping method.
-Back-mixing mode adds a simple overflow/dead-volume model between syringe loads. You can set the dead volume, choose whether displaced titrated solution was removed between segments, and adjust the fraction of the dead volume that mixes back into the active cell. The merged experiment stores segment start concentrations so processing, fitting, and project saving treat it as one tandem dataset. Its comments retain the first source’s notes and append the merge method, auto criterion when used, settings, and selected fractions in reload order.
+Back-mixing mode adds a simple overflow/dead-volume model between syringe loads. You can set the dead volume, choose whether displaced titrated solution was removed between segments, and set the fraction of the remaining dead volume that mixes back into the active cell from 0% (none) to 100% (all). The merged experiment stores segment start concentrations so processing, fitting, and project saving treat it as one tandem dataset. Its comments retain the first source’s notes and append the merge method, auto criterion when used, settings, and selected fractions in reload order.
 
 Select **Auto back-mixing** (**Auto** on macOS), then choose **One-site** or **Model-free** under **Auto criterion**. One-site uses a binding model; Model-free matches the two sides of each reload without specifying a binding model. Both infer corrections from the data rather than measuring liquid mixing.
 Model-free estimates can be less precise with noisy data or reloads near saturation. Compare the two criteria when a one-set-of-sites model is appropriate.

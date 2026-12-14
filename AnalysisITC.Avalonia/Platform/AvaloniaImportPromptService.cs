@@ -12,6 +12,7 @@ using Avalonia.Media;
 using Avalonia.Threading;
 
 using AnalysisITC.Avalonia.Styling;
+using AnalysisITC.Core.Presentation;
 using AnalysisITC.Core.Application;
 using AnalysisITC.Core.DataReaders;
 using AnalysisITC.Core.Units;
@@ -173,7 +174,7 @@ namespace AnalysisITC.Platform.Avalonia
                 {
                     temperatureBox = new TextBox
                     {
-                        Text = defaultTemperature.ToString("G6", CultureInfo.CurrentCulture),
+                        Text = defaultTemperature.ToInputText(),
                         MinWidth = 220,
                         HorizontalAlignment = HorizontalAlignment.Stretch
                     };

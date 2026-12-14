@@ -331,6 +331,34 @@ public sealed class PreferencesTests
     }
 
     [AvaloniaFact]
+    public void AnalysisSpansAcceptFiniteNonNegativeValuesAboveFormerLimits()
+    {
+        var window = new PreferencesWindow();
+        window.LoadState(PreferencesState.Defaults());
+        TextBox Field(string name) => (TextBox)typeof(PreferencesWindow)
+            .GetField(name, BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(window)!;
+        var temperature = Field("minimumTemperatureSpanBox");
+        var ionic = Field("minimumIonSpanBox");
+        temperature.Text = "150";
+        ionic.Text = "12500";
+        Assert.True(window.TryBuildState(out var state));
+        Assert.Equal(150, state.MinimumTemperatureSpanForFitting);
+        Assert.Equal(12.5, state.MinimumIonSpanForFitting);
+        foreach (var field in new[] { temperature, ionic })
+        {
+            foreach (var invalid in new[] { "-1", "NaN", "Infinity", "1e999" })
+            {
+                field.Text = invalid;
+                Assert.False(window.TryBuildState(out _));
+            }
+            field.Text = "0";
+        }
+        Assert.True(window.TryBuildState(out state));
+        Assert.Equal(0, state.MinimumTemperatureSpanForFitting);
+        Assert.Equal(0, state.MinimumIonSpanForFitting);
+    }
+
+    [AvaloniaFact]
     public void UntouchedReferenceTemperatureRetainsItsFullPrecision()
     {
         var original = PreferencesState.FromSettings();

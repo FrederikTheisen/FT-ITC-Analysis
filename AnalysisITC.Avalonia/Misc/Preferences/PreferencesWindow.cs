@@ -757,8 +757,8 @@ internal sealed class PreferencesWindow : Window
         var numericBaseline = restoreDefaults ? PreferencesState.Defaults() : openingBaseline;
 
         if (!TryReadDouble(referenceTemperatureBox, "reference temperature", -273.15, 500, out var referenceTemperature)) return false;
-        if (!TryReadDouble(minimumTemperatureSpanBox, "minimum temperature span", 0, 100, out var minimumTemperatureSpan)) return false;
-        if (!TryReadDouble(minimumIonSpanBox, "minimum ionic-strength span", 0, 10000, out var minimumIonSpanMm)) return false;
+        if (!TryReadDouble(minimumTemperatureSpanBox, "minimum temperature span", 0, null, out var minimumTemperatureSpan)) return false;
+        if (!TryReadDouble(minimumIonSpanBox, "minimum ionic-strength span", 0, null, out var minimumIonSpanMm)) return false;
         if (!TryReadInt(decimalsBox, "export decimals", 0, 12, out var decimals)) return false;
         if (!TryReadDouble(figureWidthBox, "figure width", 1, 50, out var figureWidth)) return false;
         if (!TryReadDouble(figureHeightBox, "figure height", 1, 50, out var figureHeight)) return false;
@@ -1277,7 +1277,7 @@ internal sealed class PreferencesWindow : Window
         return display;
     }
 
-    bool TryReadDouble(TextBox box, string label, double min, double max, out double value)
+    bool TryReadDouble(TextBox box, string label, double min, double? max, out double value)
     {
         value = 0;
         var text = box.Text;
@@ -1288,9 +1288,11 @@ internal sealed class PreferencesWindow : Window
             return false;
         }
 
-        if (value >= min && value <= max) return true;
+        if (value >= min && value <= (max ?? double.MaxValue)) return true;
 
-        SetStatus($"{label} must be between {min:G5} and {max:G5}.");
+        SetStatus(max.HasValue
+            ? $"{label} must be between {min:G5} and {max:G5}."
+            : $"{label} must be finite and at least {min:G5}.");
         return false;
     }
 
@@ -1321,7 +1323,7 @@ internal sealed class PreferencesWindow : Window
         return DisplayAttributeOptions.UsedInAnalysis;
     }
 
-    static string Format(double value) => value.ToString("G6", CultureInfo.CurrentCulture);
+    static string Format(double value) => value.ToInputText();
 
     static string DisplayName(Enum value)
     {

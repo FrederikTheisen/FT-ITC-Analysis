@@ -48,8 +48,8 @@ namespace AnalysisITC.Avalonia.Tools
         readonly StackPanel previewPages = new StackPanel { Spacing = 12, HorizontalAlignment = HorizontalAlignment.Center };
         readonly TextBox plotWidthBox = TextBox();
         readonly TextBox plotHeightBox = TextBox();
-        readonly NumericUpDown fontSizeStepper = Stepper(8, 5, 24, 0.5m, formatString: "0.#");
-        readonly NumericUpDown symbolSizeStepper = Stepper(4, 3, 14, 0.5m, formatString: "0.#");
+        readonly NumericUpDown fontSizeStepper = Stepper(8, 5, 24, 0.5m);
+        readonly NumericUpDown symbolSizeStepper = Stepper(4, 3, 14, 0.5m);
         readonly NumericUpDown columnsStepper = Stepper(3, 1, 6);
         readonly NumericUpDown rowsStepper = Stepper(3, 1, 10);
         readonly SegmentedSelector strokeWidthSelector = Segmented(new[] { "Light", "Standard" });
@@ -522,8 +522,8 @@ namespace AnalysisITC.Avalonia.Tools
 
         void ApplyCanvasDefaults()
         {
-            plotWidthBox.Text = canvasDefaults.PlotWidthCentimeters.ToString("G6", CultureInfo.CurrentCulture);
-            plotHeightBox.Text = canvasDefaults.PlotHeightCentimeters.ToString("G6", CultureInfo.CurrentCulture);
+            plotWidthBox.Text = canvasDefaults.PlotWidthCentimeters.ToInputText();
+            plotHeightBox.Text = canvasDefaults.PlotHeightCentimeters.ToInputText();
             fontSizeStepper.Value = (decimal)canvasDefaults.FontSize;
             symbolSizeStepper.Value = (decimal)canvasDefaults.SymbolSize;
             strokeWidthSelector.SelectedIndex = canvasDefaults.StrokeWidth <= 0.5 ? 0 : 1;

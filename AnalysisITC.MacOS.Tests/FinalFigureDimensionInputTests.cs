@@ -81,6 +81,8 @@ static class FinalFigureDimensionInputTests
                     Check(!view.Field(width).TextColor.IsEqual(NSColor.SystemRed), "Valid input remains marked invalid: " + input);
                     Check(!string.IsNullOrWhiteSpace(view.Field(width).ToolTip), "Dimension tooltip is missing");
                 }
+                view.Commit(width, width ? "10.050" : "12.050");
+                Check(view.Field(width).StringValue == (width ? "10.050" : "12.050"), "Dimension draft was reformatted");
                 view.Commit(width, "1e1");
                 Equal(Value(width), 10f, "scientific notation");
             }

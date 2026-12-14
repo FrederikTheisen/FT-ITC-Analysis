@@ -28,7 +28,7 @@ namespace AnalysisITC.UI.MacOS
             var accessory = new NSView(new CGRect(0, 0, 340, 140));
             var deadVolumeField = new NSTextField(new CGRect(190, 106, 80, 22))
             {
-                StringValue = (defaults.DeadVolume * 1e6).ToString("G4", CultureInfo.InvariantCulture),
+                StringValue = (defaults.DeadVolume * 1e6).ToInputText(CultureInfo.InvariantCulture, significantDigits: 4),
             };
             var mixingFractionField = new NSTextField(new CGRect(190, 78, 80, 22))
             {

@@ -347,7 +347,10 @@ namespace AnalysisITC.UI.MacOS.CustomViews
             return string.Empty;
         }
 
-        public static string FormatParameter(ParameterType key, double value)
+        public static string FormatParameter(ParameterType key, double value) =>
+            ParameterDisplayValue(key, value).ToString("G6", CultureInfo.CurrentCulture);
+
+        public static double ParameterDisplayValue(ParameterType key, double value)
         {
             var parent = key.GetProperties().ParentType;
 
@@ -355,16 +358,16 @@ namespace AnalysisITC.UI.MacOS.CustomViews
             {
                 var display = AppSettings.DefaultConcentrationUnit.GetProperties().Mod
                     / Math.Pow(10, value);
-                return FormatNumber(display);
+                return display;
             }
 
             if (UsesEnergyScale(key))
             {
                 var energyUnit = EnergyUnitResolver.Resolve(AppSettings.EnergyUnitFamily, value);
-                return FormatNumber(Energy.ConvertFromJoule(value, energyUnit));
+                return Energy.ConvertFromJoule(value, energyUnit);
             }
 
-            return FormatNumber(value);
+            return value;
         }
 
         public static string FormatParameterRange(Parameter parameter)
@@ -596,10 +599,6 @@ namespace AnalysisITC.UI.MacOS.CustomViews
                     out value);
         }
 
-        public static string FormatNumber(double value)
-        {
-            return value.ToString("G6", CultureInfo.CurrentCulture);
-        }
     }
 
     internal sealed class AnalysisParameterTextFieldCell : NSTextFieldCell
@@ -1293,9 +1292,7 @@ namespace AnalysisITC.UI.MacOS.CustomViews
             if (draft.RawText == null)
             {
                 draft.RawText = draft.HasOverride
-                    ? AnalysisInspectorDisplayCatalog.FormatParameter(
-                        parameter.Key,
-                        draft.InternalValue)
+                    ? AnalysisInspectorDisplayCatalog.ParameterDisplayValue(parameter.Key, draft.InternalValue).ToInputText()
                     : string.Empty;
             }
             input.StringValue = draft.RawText;
@@ -1406,9 +1403,7 @@ namespace AnalysisITC.UI.MacOS.CustomViews
             {
                 draft.InternalValue = draft.AutomaticValue;
                 draft.HasOverride = true;
-                draft.RawText = AnalysisInspectorDisplayCatalog.FormatParameter(
-                    parameter.Key,
-                    draft.InternalValue);
+                draft.RawText = AnalysisInspectorDisplayCatalog.ParameterDisplayValue(parameter.Key, draft.InternalValue).ToInputText();
                 input.StringValue = draft.RawText;
                 draft.IsValid = true;
                 input.TextColor = defaultTextColor;
@@ -1813,7 +1808,7 @@ namespace AnalysisITC.UI.MacOS.CustomViews
         {
             BuildSingleNumeric(
                 enabled,
-                AnalysisInspectorDisplayCatalog.FormatNumber(draft.Option.DoubleValue),
+                draft.Option.DoubleValue.ToInputText(),
                 value =>
                 {
                     draft.Option.DoubleValue = value;
@@ -1898,11 +1893,11 @@ namespace AnalysisITC.UI.MacOS.CustomViews
 
             var display = AnalysisInspectorDisplayCatalog.OptionDisplayValue(draft);
             if (draft.ValueText == null)
-                draft.ValueText = AnalysisInspectorDisplayCatalog.FormatNumber(display.value);
+                draft.ValueText = display.value.ToInputText();
             if (draft.ErrorText == null)
                 draft.ErrorText = display.error == 0
                     ? string.Empty
-                    : AnalysisInspectorDisplayCatalog.FormatNumber(display.error);
+                    : display.error.ToInputText();
 
             valueField.StringValue = draft.ValueText;
             errorField.StringValue = draft.ErrorText;

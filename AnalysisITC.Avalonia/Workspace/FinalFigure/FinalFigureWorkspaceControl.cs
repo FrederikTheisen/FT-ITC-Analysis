@@ -88,8 +88,8 @@ namespace AnalysisITC.Avalonia.FinalFigure
         readonly Button exportButton = Button("Export", 0);
         internal Func<FilePickerSaveOptions, Task<IStorageFile?>>? SaveFilePickerForTesting { get; set; }
 
-        readonly NumericUpDown widthStepper = Stepper(6, 3, 20, 0.5m, formatString: "0.##");
-        readonly NumericUpDown heightStepper = Stepper(10, 4, 28, 0.5m, formatString: "0.##");
+        readonly NumericUpDown widthStepper = Stepper(6, 3, 20, 0.5m);
+        readonly NumericUpDown heightStepper = Stepper(10, 4, 28, 0.5m);
         readonly NumericUpDown fontSizeStepper = Stepper(14, 5, 24);
         readonly SegmentedSelector energyUnitSelector = Segmented(new[] { "Joule", "Calories" },
             Array.IndexOf(EnergyFamilies, FinalFigureModelPresentation.EnergyUnitFamily));
@@ -124,7 +124,7 @@ namespace AnalysisITC.Avalonia.FinalFigure
         readonly CheckBox baselineCheck = Check("Include baseline", false, "Overlay the fitted baseline on the data graph.");
         readonly ComboBox baselineStyleCombo = Combo(new[] { "Solid", "Dashed" }, 0, 126);
         readonly ComboBox baselineLayerCombo = Combo(new[] { "Under data", "Over data" }, 1, 126);
-        readonly NumericUpDown baselineWidthStepper = Stepper(2, 0.25m, 8, 0.25m, formatString: "0.##");
+        readonly NumericUpDown baselineWidthStepper = Stepper(2, 0.25m, 8, 0.25m);
         readonly CheckBox integrationRegionsCheck = Check("Integration ranges", false, "Show the time ranges used to integrate injection peaks.");
         readonly ComboBox integrationRegionStyleCombo = Combo(new[] { "Bar", "Fill", "Endpoint lines" }, 1, 126);
 
@@ -138,8 +138,8 @@ namespace AnalysisITC.Avalonia.FinalFigure
         readonly TextBox fitYMaxBox = TextBox("");
         readonly CheckBox sharedFitXAxisCheck = Check("Shared X axis", false, tooltip: "Use same x for all active experiments.");
         readonly CheckBox sharedEnthalpyAxisCheck = Check("Shared enthalpy axis", false, tooltip: "Use same enthalpy for all active experiments.");
-        readonly NumericUpDown symbolSizeStepper = Stepper(8, 3, 14, 0.5m, formatString: "0.#");
-        readonly NumericUpDown fitLineWidthStepper = Stepper(2, 0.25m, 8, 0.25m, formatString: "0.##");
+        readonly NumericUpDown symbolSizeStepper = Stepper(8, 3, 14, 0.5m);
+        readonly NumericUpDown fitLineWidthStepper = Stepper(2, 0.25m, 8, 0.25m);
         readonly ComboBox symbolCombo = Combo(new[] { "Square", "Circle" }, 0, 126);
         readonly ComboBox fitLineSmoothnessCombo = Combo(FitLineSmoothnessOptions.Select(DisplayName).ToArray(), 1, 126);
         readonly SegmentedSelector plottedModelSelector = Segmented(new[] { "Binding", "Null", "None" },

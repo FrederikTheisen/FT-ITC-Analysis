@@ -129,8 +129,11 @@ static class EnergyEditorUnitTests
             slider.DoubleValue = 0.25; // [-100000, 100000] J/mol gives -50000 J/mol.
             Invoke(view, "Slider_Activated", slider, EventArgs.Empty);
             view.ApplyOptions();
-            // The option field rounds to five decimal places in the captured unit.
-            Check(Math.Abs(option.ParameterValue.Value + 50000) < 0.03, "option slider keeps label scale");
+            Near(option.ParameterValue.Value, -50000, "compact option text preserves the exact slider value");
+            field.ErrorText = "0.02";
+            view.ApplyOptions();
+            Near(option.ParameterValue.Value, -50000, "editing SD preserves the exact slider value");
+            Near(option.ParameterValue.SD, 0.02 * scale, "slider SD uses the displayed unit");
             Check(HasUnit(view, label), "option slider preserves label");
         }
     }

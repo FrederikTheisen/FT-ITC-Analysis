@@ -24,6 +24,8 @@ namespace AnalysisITC.UI.MacOS.CustomViews
 
         private string _valueText = "";
         private string _errorText = "";
+        private (string Text, double Value) _initialValue;
+        private (string Text, double Value) _initialError;
         private bool _editingError = false;
         private bool _internalUpdate = false;
 
@@ -51,16 +53,16 @@ namespace AnalysisITC.UI.MacOS.CustomViews
         }
 
         public double DoubleValuePart =>
-            TryParseDouble(_valueText, out var v) ? v : 0.0;
+            TryReadPart(_valueText, _initialValue, out var v) ? v : 0.0;
 
         public double DoubleErrorPart =>
-            TryParseDouble(_errorText, out var e) ? e : 0.0;
+            TryReadPart(_errorText, _initialError, out var e) ? e : 0.0;
 
         public bool HasValidValue =>
-            string.IsNullOrWhiteSpace(_valueText) || TryParseDouble(_valueText, out _);
+            string.IsNullOrWhiteSpace(_valueText) || TryReadPart(_valueText, _initialValue, out _);
 
         public bool HasValidError =>
-            string.IsNullOrWhiteSpace(_errorText) || TryParseDouble(_errorText, out _);
+            string.IsNullOrWhiteSpace(_errorText) || TryReadPart(_errorText, _initialError, out _);
 
         public bool HasValidInput => HasValidValue && HasValidError;
 
@@ -83,10 +85,10 @@ namespace AnalysisITC.UI.MacOS.CustomViews
 
         public void SetValue(double value, double error = 0)
         {
-            _valueText = value.ToString("####0.0####", CultureInfo.InvariantCulture);
-            _errorText = error == 0
-                ? ""
-                : error.ToString("####0.0####", CultureInfo.InvariantCulture);
+            _valueText = value.ToInputText();
+            _errorText = error == 0 ? "" : error.ToInputText();
+            _initialValue = (_valueText, value);
+            _initialError = (_errorText, error);
 
             _editingError = !string.IsNullOrWhiteSpace(_errorText);
             UpdateDisplayedText(moveCaretToEnd: false);
@@ -97,7 +99,7 @@ namespace AnalysisITC.UI.MacOS.CustomViews
             value = 0;
             error = 0;
 
-            if (!TryParseDouble(_valueText, out value))
+            if (!TryReadPart(_valueText, _initialValue, out value))
                 return false;
 
             if (string.IsNullOrWhiteSpace(_errorText))
@@ -106,7 +108,7 @@ namespace AnalysisITC.UI.MacOS.CustomViews
                 return true;
             }
 
-            if (!TryParseDouble(_errorText, out error))
+            if (!TryReadPart(_errorText, _initialError, out error))
                 return false;
 
             if (error < 0)
@@ -152,8 +154,11 @@ namespace AnalysisITC.UI.MacOS.CustomViews
         {
             if (_internalUpdate) return;
 
-            ParseFromDisplayedText(StringValue);
-            UpdateDisplayedText(moveCaretToEnd: true);
+            var text = StringValue;
+            ParseFromDisplayedText(text);
+            // Only the explicit space shortcut should insert ± and move the caret.
+            if (!text.Contains("±") && text.Contains(" "))
+                UpdateDisplayedText(moveCaretToEnd: true);
         }
 
         private void OnEditingBegan(object sender, EventArgs e)
@@ -186,10 +191,11 @@ namespace AnalysisITC.UI.MacOS.CustomViews
             ParseFromDisplayedText(StringValue);
 
             // If error field was activated but left empty, collapse it again
-            if (string.IsNullOrWhiteSpace(_errorText))
+            if (_editingError && string.IsNullOrWhiteSpace(_errorText))
+            {
                 _editingError = false;
-
-            UpdateDisplayedText(moveCaretToEnd: false);
+                UpdateDisplayedText(moveCaretToEnd: false);
+            }
         }
 
         [Export("textView:doCommandBySelector:")]
@@ -246,7 +252,6 @@ namespace AnalysisITC.UI.MacOS.CustomViews
         private void ParseFromDisplayedText(string displayed)
         {
             displayed = displayed ?? "";
-            displayed = displayed.Replace(',', '.');
 
             if (displayed.Contains("±"))
             {
@@ -271,9 +276,8 @@ namespace AnalysisITC.UI.MacOS.CustomViews
             }
 
             _valueText = NormalizeNumericText(displayed);
-
-            if (string.IsNullOrWhiteSpace(_errorText))
-                _editingError = false;
+            _errorText = "";
+            _editingError = false;
         }
 
         private void UpdateDisplayedText(bool moveCaretToEnd)
@@ -316,16 +320,22 @@ namespace AnalysisITC.UI.MacOS.CustomViews
         {
             if (string.IsNullOrEmpty(s)) return "";
 
-            s = s.Replace(",", ".");
             s = s.Replace("±", "");
             s = s.Trim();
 
             return s;
         }
 
-        private static bool TryParseDouble(string s, out double value)
+        private static bool TryReadPart(string s, (string Text, double Value) initial, out double value)
         {
-            s = NormalizeNumericText(s);
+            // A slider or model can supply more precision than fits in the editor.
+            if (s == initial.Text)
+            {
+                value = initial.Value;
+                return FWEMath.IsFinite(value);
+            }
+
+            s = NormalizeNumericText(s).Replace(',', '.');
 
             return double.TryParse(
                 s,

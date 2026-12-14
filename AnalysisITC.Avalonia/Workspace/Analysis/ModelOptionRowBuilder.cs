@@ -11,6 +11,7 @@ using Avalonia.Media;
 
 using AnalysisITC.Avalonia.Styling;
 using AnalysisITC.Avalonia.Workspace;
+using AnalysisITC.Core.Presentation;
 using AnalysisITC.Core.Analysis;
 using AnalysisITC.Core.Analysis.Models;
 using AnalysisITC.Core.Application;
@@ -630,6 +631,6 @@ namespace AnalysisITC.Avalonia.Analysis
                 .Replace("}", "");
         }
 
-        static string Format(double value) => value.ToString("G6", CultureInfo.CurrentCulture);
+        static string Format(double value) => value.ToInputText();
     }
 }

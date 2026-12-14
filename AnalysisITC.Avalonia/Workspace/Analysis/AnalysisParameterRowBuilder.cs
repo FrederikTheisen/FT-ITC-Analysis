@@ -60,7 +60,7 @@ namespace AnalysisITC.Avalonia.Analysis
             IDictionary<AttributeKey, ExperimentAttribute>? options = null)
         {
             var display = ParameterDisplay.From(parameter, options);
-            var valueBox = WorkspaceControlBuilder.TextBox(display.TextValue);
+            var valueBox = WorkspaceControlBuilder.TextBox(display.InputText(parameter.Value));
             valueBox.Width = ValueWidth;
             valueBox.Tag = parameter.Key;
             ToolTip.SetTip(valueBox, display.ToolTip);
@@ -170,7 +170,7 @@ namespace AnalysisITC.Avalonia.Analysis
             IDictionary<AttributeKey, ExperimentAttribute>? options = null)
         {
             var display = ParameterDisplay.From(parameter, options);
-            var valueBox = WorkspaceControlBuilder.TextBox(display.TextValue);
+            var valueBox = WorkspaceControlBuilder.TextBox(display.InputText(parameter.Value));
             valueBox.Width = ValueWidth;
             ToolTip.SetTip(valueBox, display.ToolTip);
 
@@ -221,7 +221,7 @@ namespace AnalysisITC.Avalonia.Analysis
 
                 var parameterValue = display.ParameterValueAtSliderPosition(e.NewValue, sliderLimits);
                 isUpdatingEditor = true;
-                valueBox.Text = display.FormatParameterValue(parameterValue);
+                valueBox.Text = display.InputText(parameterValue);
                 isUpdatingEditor = false;
                 apply(parameter.Key, parameterValue);
             };
@@ -325,6 +325,7 @@ namespace AnalysisITC.Avalonia.Analysis
                 return converted.HasValue && !double.IsNaN(parameterValue) && !double.IsInfinity(parameterValue);
             }
 
+            public string InputText(double parameterValue) => convertFromParameter(parameterValue).ToInputText();
             public string FormatParameterValue(double parameterValue) => Format(convertFromParameter(parameterValue));
 
             public string FormatLimits(Parameter parameter)

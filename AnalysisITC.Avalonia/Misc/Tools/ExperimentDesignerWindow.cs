@@ -39,7 +39,7 @@ namespace AnalysisITC.Avalonia.Tools
         readonly ComboBox modelCombo = Combo(190);
         readonly TextBox cellConcentrationBox = TextBox("10");
         readonly TextBox syringeConcentrationBox = TextBox("100");
-        readonly NumericUpDown injectionCountStepper = Stepper(20, 2, 1000);
+        readonly NumericUpDown injectionCountStepper = Stepper(20, 2, ExperimentDesignerState.MaximumInjectionsPerSegment);
         readonly TextBox injectionVolumeBox = TextBox("2");
         readonly CheckBox autoVolumeCheck = Check("Automatic injection volume", true, "Calculate injection volume from the selected instrument and concentrations.");
         readonly CheckBox smallFirstInjectionCheck = Check("Small first injection", true, "Use a smaller first injection to model the usual equilibration injection.");
@@ -47,7 +47,7 @@ namespace AnalysisITC.Avalonia.Tools
         readonly Slider noiseLevelSlider = Slider(0.1, 5, 0.1);
         readonly TextBlock noiseLevelText = Text("1.0×");
         readonly CheckBox tandemCheck = Check("Tandem simulation", false, "Simulate consecutive loads with back-mixing between segments.");
-        readonly NumericUpDown tandemSegmentCountStepper = Stepper(2, 2, 100);
+        readonly NumericUpDown tandemSegmentCountStepper = Stepper(2, 2, ExperimentDesignerState.MaximumSegments);
         readonly TextBlock instrumentInfoText = Text();
         readonly TextBlock injectionInfoText = Text();
         readonly TextBlock statusText = Text();
@@ -67,6 +67,7 @@ namespace AnalysisITC.Avalonia.Tools
         ProcessingActivity.ProcessingLease? fittingActivity;
         SingleModelFactory? factory;
         bool isUpdating;
+        bool invalidInjectionVolume;
         bool isFitting;
         bool isClosed;
 
@@ -238,10 +239,16 @@ namespace AnalysisITC.Avalonia.Tools
                     TargetTemperature = AppSettings.ReferenceTemperature
                 };
 
-                var injectionCount = Math.Max(2, ReadInt(injectionCountStepper, 20));
+                var injectionCount = ReadInt(injectionCountStepper, 20);
                 injectionCountStepper.Value = injectionCount;
-                var volume = InjectionVolume(injectionCount);
-                var segmentCount = UseTandem ? Math.Max(2, ReadInt(tandemSegmentCountStepper, 2)) : 1;
+                if (!TryGetInjectionVolume(injectionCount, out var volume))
+                {
+                    invalidInjectionVolume = true;
+                    SetStatus(ExperimentDesignerState.InvalidInjectionVolume);
+                    RefreshFitAvailability();
+                    return;
+                }
+                var segmentCount = UseTandem ? ReadInt(tandemSegmentCountStepper, 2) : 1;
                 tandemSegmentCountStepper.Value = Math.Max(2, segmentCount);
                 tandemSegmentCountStepper.IsEnabled = UseTandem;
 
@@ -273,6 +280,8 @@ namespace AnalysisITC.Avalonia.Tools
                 var factory = state.CreateFactory(ModelType, data);
                 this.data = data;
                 this.factory = factory;
+                invalidInjectionVolume = false;
+                RefreshFitAvailability();
             }
             catch (Exception ex)
             {
@@ -380,10 +389,10 @@ namespace AnalysisITC.Avalonia.Tools
                 {
                     ExperimentAttribute.AttributeType.Bool => BoolOptionEditor(option),
                     ExperimentAttribute.AttributeType.Int => NumericOptionEditor(option, option.IntValue.ToString(CultureInfo.CurrentCulture), integer: true),
-                    ExperimentAttribute.AttributeType.Double => NumericOptionEditor(option, option.DoubleValue.ToString("G6", CultureInfo.CurrentCulture), integer: false),
-                    ExperimentAttribute.AttributeType.Parameter => NumericOptionEditor(option, option.ParameterValue.Value.ToString("G6", CultureInfo.CurrentCulture), integer: false, parameter: true),
-                    ExperimentAttribute.AttributeType.ParameterAffinity => NumericOptionEditor(option, option.ParameterValue.Value.ToString("G6", CultureInfo.CurrentCulture), integer: false, parameter: true),
-                    ExperimentAttribute.AttributeType.ParameterConcentration => NumericOptionEditor(option, option.ParameterValue.Value.ToString("G6", CultureInfo.CurrentCulture), integer: false, parameter: true),
+                    ExperimentAttribute.AttributeType.Double => NumericOptionEditor(option, option.DoubleValue.ToInputText(), integer: false),
+                    ExperimentAttribute.AttributeType.Parameter => NumericOptionEditor(option, option.ParameterValue.Value.ToInputText(), integer: false, parameter: true),
+                    ExperimentAttribute.AttributeType.ParameterAffinity => NumericOptionEditor(option, option.ParameterValue.Value.ToInputText(), integer: false, parameter: true),
+                    ExperimentAttribute.AttributeType.ParameterConcentration => NumericOptionEditor(option, option.ParameterValue.Value.ToInputText(), integer: false, parameter: true),
                     ExperimentAttribute.AttributeType.String => StringOptionEditor(option),
                     _ => Text("Read-only: " + option.GetDisplayValue())
                 }
@@ -481,7 +490,7 @@ namespace AnalysisITC.Avalonia.Tools
 
         void UpdateSyntheticData()
         {
-            if (isFitting || factory == null || data == null) return;
+            if (isFitting || invalidInjectionVolume || factory == null || data == null) return;
 
             try
             {
@@ -545,7 +554,7 @@ namespace AnalysisITC.Avalonia.Tools
 
         void FitSyntheticData()
         {
-            if (isFitting || factory == null || data?.Model == null) return;
+            if (isFitting || invalidInjectionVolume || factory == null || data?.Model == null) return;
             fittingActivity = ProcessingActivity.TryBegin();
             if (fittingActivity == null) return;
             using var ownership = fittingActivity.Enter();
@@ -607,7 +616,7 @@ namespace AnalysisITC.Avalonia.Tools
             else Dispatcher.UIThread.Post(RefreshFitAvailability);
         }
 
-        void RefreshFitAvailability() => CalculationControlAvailability.Update(fitButton, !isFitting);
+        void RefreshFitAvailability() => CalculationControlAvailability.Update(fitButton, !isFitting && !invalidInjectionVolume);
 
         void OnFittingCompleted(object? sender, FittingCompletion completion)
         {
@@ -626,21 +635,23 @@ namespace AnalysisITC.Avalonia.Tools
             });
         }
 
-        double InjectionVolume(int injectionCount)
+        bool TryGetInjectionVolume(int injectionCount, out double volume)
         {
             if (autoVolumeCheck.IsChecked == true)
             {
                 var syringeVolume = Instrument.GetProperties().StandardSyringeVolume;
-                var volume = smallFirstInjectionCheck.IsChecked == true
+                volume = smallFirstInjectionCheck.IsChecked == true
                     ? (syringeVolume - SmallInjectionVolume) / Math.Max(1, injectionCount - 1)
                     : syringeVolume / injectionCount;
-                injectionVolumeBox.Text = (Math.Floor(volume * 10_000_000) / 10_000_000 * LiterToMicroliter).ToString("G6", CultureInfo.CurrentCulture);
+                injectionVolumeBox.Text = (Math.Floor(volume * 10_000_000) / 10_000_000 * LiterToMicroliter).ToInputText();
                 injectionVolumeBox.IsEnabled = false;
-                return volume;
+                return true;
             }
 
             injectionVolumeBox.IsEnabled = true;
-            return Math.Max(0.1, ReadDouble(injectionVolumeBox, 2)) * MicroliterToLiter;
+            var valid = ExperimentDesignerState.TryReadInjectionVolumeMicroliters(injectionVolumeBox.Text, out var microliters);
+            volume = microliters * MicroliterToLiter;
+            return valid;
         }
 
         TandemConcatenation.BackMixingSettings DesignerBackMixingSettings()
@@ -670,14 +681,14 @@ namespace AnalysisITC.Avalonia.Tools
             if (data.Injections.Count == 0) return "";
 
             var groups = data.Injections
-                .GroupBy(injection => Math.Round(injection.Volume * LiterToMicroliter, 3))
-                .Select(group => $"{group.Count()} x {group.Key:G4} µL");
+                .GroupBy(injection => injection.Volume)
+                .Select(group => $"{group.Count()} x {ExperimentDesignerState.FormatInjectionVolume(group.Key)} µL");
             return string.Join(", ", groups);
         }
 
         static int ReadInt(NumericUpDown stepper, int fallback)
         {
-            return stepper.Value.HasValue ? decimal.ToInt32(stepper.Value.Value) : fallback;
+            return decimal.ToInt32(Math.Clamp(stepper.Value ?? fallback, stepper.Minimum, stepper.Maximum));
         }
 
         static double ReadDouble(TextBox box, double fallback)

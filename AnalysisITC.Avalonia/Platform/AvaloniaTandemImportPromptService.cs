@@ -10,6 +10,7 @@ using Avalonia.Media;
 using Avalonia.Threading;
 
 using AnalysisITC.Avalonia.Styling;
+using AnalysisITC.Core.Presentation;
 using AnalysisITC.Core.Processing;
 using AnalysisITC.Platform;
 
@@ -100,7 +101,7 @@ namespace AnalysisITC.Platform.Avalonia
 
                 deadVolumeBox = new TextBox
                 {
-                    Text = (defaults.DeadVolume * 1e6).ToString("G4", CultureInfo.InvariantCulture),
+                    Text = (defaults.DeadVolume * 1e6).ToInputText(CultureInfo.InvariantCulture, significantDigits: 4),
                     MinWidth = 120
                 };
                 mixingFractionBox = new TextBox

@@ -120,10 +120,10 @@ namespace AnalysisITC
                 state.ReferenceTemperature, state.ReferenceTemperature, -273.15, 500,
                 out var referenceTemperature, out error)) return false;
             if (!ReadDoublePreservingUnchanged(MinimumTemperatureSpanField, "minimum temperature span",
-                state.MinimumTemperatureSpanForFitting, state.MinimumTemperatureSpanForFitting, 0, 100,
+                state.MinimumTemperatureSpanForFitting, state.MinimumTemperatureSpanForFitting, 0, null,
                 out var minimumTemperatureSpan, out error)) return false;
             if (!ReadDoublePreservingUnchanged(MinimumIonSpanField, "minimum ionic-strength span",
-                state.MinimumIonSpanForFitting, state.MinimumIonSpanForFitting * 1000, 0, 10000,
+                state.MinimumIonSpanForFitting, state.MinimumIonSpanForFitting * 1000, 0, null,
                 out var minimumIonSpan, out error)) return false;
             if (!ReadInt(AutoSaveLimitField, "autosave file limit", 1, 100,
                 out var autoSaveLimit, out error)) return false;

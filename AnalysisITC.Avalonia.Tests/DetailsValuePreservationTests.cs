@@ -35,6 +35,52 @@ public sealed class DetailsValuePreservationTests : IDisposable
         CultureInfo.CurrentCulture = culture;
     }
 
+    [AvaloniaFact]
+    public void ReopenedConcentrationsRemainEditableAsPlainDigits()
+    {
+        var data = Data();
+        var window = new ExperimentDetailsWindow(data);
+        var names = new[] { "cellBox", "cellErrorBox", "syringeBox", "syringeErrorBox" };
+        foreach (var name in names)
+            Field<TextBox>(window, name).Text = "1000000";
+        Apply(window);
+        Assert.True(window.Applied);
+
+        var reopened = new ExperimentDetailsWindow(data);
+        foreach (var name in names)
+        {
+            var field = Field<TextBox>(reopened, name);
+            Assert.Equal("1000000", field.Text);
+            field.Text += "0";
+        }
+        Apply(reopened);
+        Assert.True(reopened.Applied);
+        Same(new FloatWithError(10, 10), data.CellConcentration);
+        Same(new FloatWithError(10, 10), data.SyringeConcentration);
+    }
+
+    [AvaloniaFact]
+    public void DetailsShowCompactValuesWithoutRoundingEditsOrUntouchedData()
+    {
+        var data = Data();
+        var originalCell = data.CellConcentration;
+        var window = new ExperimentDetailsWindow(data);
+        Assert.Equal("20.123", Field<TextBox>(window, "cellBox").Text);
+        var syringe = Field<TextBox>(window, "syringeBox");
+        syringe.Text = "123.456780";
+        Apply(window);
+        Assert.True(window.Applied);
+        Assert.Equal("123.456780", syringe.Text);
+        Assert.Equal(123.45678e-6, data.SyringeConcentration.Value, 15);
+
+        var reopened = new ExperimentDetailsWindow(data);
+        Assert.Equal("123.457", Field<TextBox>(reopened, "syringeBox").Text);
+        Apply(reopened);
+        Assert.True(reopened.Applied);
+        Same(originalCell, data.CellConcentration);
+        Assert.Equal(123.45678e-6, data.SyringeConcentration.Value, 15);
+    }
+
     [AvaloniaTheory]
     [InlineData(AttributeKey.Buffer, false)]
     [InlineData(AttributeKey.Buffer, true)]

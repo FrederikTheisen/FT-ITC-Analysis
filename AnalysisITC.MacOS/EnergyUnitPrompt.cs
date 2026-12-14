@@ -60,7 +60,7 @@ namespace AnalysisITC.UI.MacOS
             // State carried over when the prompt is shown again after an invalid temperature.
             var unitSelection = reusedUnit.HasValue ? Units.IndexOf(reusedUnit.Value) : selection;
             var useForQueue = false;
-            var temperatureText = defaultTemperature.ToString("G6", CultureInfo.CurrentCulture);
+            var temperatureText = defaultTemperature.ToInputText();
             var invalidTemperature = false;
 
             while (true)

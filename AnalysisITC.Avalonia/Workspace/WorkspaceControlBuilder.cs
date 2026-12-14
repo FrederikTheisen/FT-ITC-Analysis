@@ -1,3 +1,5 @@
+using System.Globalization;
+
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
@@ -417,8 +419,7 @@ namespace AnalysisITC.Avalonia.Workspace
             decimal minimum,
             decimal maximum,
             decimal increment = 1,
-            double width = InspectorFieldWidth,
-            string formatString = "0")
+            double width = InspectorFieldWidth)
         {
             return new NumericUpDown
             {
@@ -426,7 +427,7 @@ namespace AnalysisITC.Avalonia.Workspace
                 Minimum = minimum,
                 Maximum = maximum,
                 Increment = increment,
-                FormatString = formatString,
+                ParsingNumberStyle = increment % 1 == 0 ? NumberStyles.Integer : NumberStyles.Float,
                 Width = width,
                 Height = 24,
                 Padding = TextBoxPadding,

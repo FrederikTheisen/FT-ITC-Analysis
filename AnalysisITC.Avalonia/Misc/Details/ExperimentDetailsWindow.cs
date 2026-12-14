@@ -63,12 +63,12 @@ namespace AnalysisITC.Avalonia.Details
             externalExperimentIdBox = WideBox(data.ExternalExperimentId);
             cellSampleIdBox = WideBox(data.CellSampleId);
             syringeSampleIdBox = WideBox(data.SyringeSampleId);
-            cellBox = Box((data.CellConcentration.Value * 1_000_000).ToString("G6", CultureInfo.CurrentCulture), 90);
-            cellErrorBox = Box((data.CellConcentration.SD * 1_000_000).ToString("G6", CultureInfo.CurrentCulture), 76);
-            syringeBox = Box((data.SyringeConcentration.Value * 1_000_000).ToString("G6", CultureInfo.CurrentCulture), 90);
-            syringeErrorBox = Box((data.SyringeConcentration.SD * 1_000_000).ToString("G6", CultureInfo.CurrentCulture), 76);
-            temperatureBox = Box(data.MeasuredTemperature.ToString("G6", CultureInfo.CurrentCulture), 110);
-            cellVolumeBox = Box((data.CellVolume * 1_000_000).ToString("G6", CultureInfo.CurrentCulture), 110);
+            cellBox = Box((data.CellConcentration.Value * 1_000_000).ToDetailInputText(), 90);
+            cellErrorBox = Box((data.CellConcentration.SD * 1_000_000).ToDetailInputText(), 76);
+            syringeBox = Box((data.SyringeConcentration.Value * 1_000_000).ToDetailInputText(), 90);
+            syringeErrorBox = Box((data.SyringeConcentration.SD * 1_000_000).ToDetailInputText(), 76);
+            temperatureBox = Box(data.MeasuredTemperature.ToDetailInputText(), 110);
+            cellVolumeBox = Box((data.CellVolume * 1_000_000).ToDetailInputText(), 110);
             dateBox = WideBox(data.UIShortDateWithTime);
             originalDateText = dateBox.Text ?? "";
             dateBox.IsEnabled = data.DateSource != ExperimentDateSource.DataFile;
