@@ -38,7 +38,7 @@ Open **Preferences...**, edit the relevant tab, and choose **Apply**. Defaults i
 | **Minimum temperature span (°C)** | Minimum temperature variation required for temperature-dependent result analyses. |
 | **Minimum ionic-strength span (mM)** | Salt analysis requires three ionic strengths, selected in increasing order with each more than half this span above the previous selected value. |
 | **Include buffer in ionic-strength calculation** | Includes buffer contribution when ionic strength is calculated. |
-| **Check for updates and online resources on launch** | Controls launch-time online checks; it does not disable local analysis. |
+| **Check for updates and report launches at startup** | Controls release and citation checks and the desktop launch count described in [Privacy and online checks](03-installation-files-projects.md#privacy-and-online-checks); it does not disable local analysis. |
 | **Confirm remove/delete actions** | Controls confirmation before remove or delete commands. |
 | **Enable autosave** | Enables periodic recovery copies. |
 | **Interval (minutes)** | Sets the autosave interval. The built-in default is **5 minutes**. |

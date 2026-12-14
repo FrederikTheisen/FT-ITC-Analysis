@@ -104,6 +104,7 @@ namespace AnalysisITC
             UpdateWindowDirtyState();
             UpdateDocumentStatus();
             AppVersion.CheckForUpdatesInBackground();
+            LaunchStatistics.CheckInBackground("macos-native");
             _ = CitationManager.TryFetchOnlineCitation();
             MacDataReader.StartupStateChanged += MacDataReader_StartupStateChanged;
             UpdateStartupInteractionState();

@@ -682,7 +682,7 @@
                                                         </textField>
                                                         <button verticalHuggingPriority="750" verticalCompressionResistancePriority="1000" translatesAutoresizingMaskIntoConstraints="NO" id="general-OnlineChecksCheck">
                                                             <rect key="frame" x="0.0" y="533" width="602" height="18"/>
-                                                            <buttonCell key="cell" type="check" title="Check for updates and online resources on launch" bezelStyle="regularSquare" imagePosition="right" alignment="left" inset="2" id="general-OnlineChecksCheck-cell">
+                                                            <buttonCell key="cell" type="check" title="Check for updates and report launches at startup" bezelStyle="regularSquare" imagePosition="right" alignment="left" inset="2" id="general-OnlineChecksCheck-cell">
                                                                 <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES"/>
                                                                 <font key="font" metaFont="system"/>
                                                             </buttonCell>

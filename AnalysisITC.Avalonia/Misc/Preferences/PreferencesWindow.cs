@@ -73,7 +73,7 @@ internal sealed class PreferencesWindow : Window
     readonly ComboBox uncertaintyStyleCombo;
     readonly ComboBox summaryUncertaintyCombo;
     readonly CheckBox includeBufferInIonicStrengthCheck = Check("Include buffer in ionic-strength calculation");
-    readonly CheckBox onlineChecksCheck = Check("Check for updates and online resources on launch");
+    readonly CheckBox onlineChecksCheck = Check(LaunchStatisticsPresentation.SettingLabel);
     readonly CheckBox confirmRemoveDeleteCheck = Check("Confirm remove/delete actions");
     readonly CheckBox autoSaveEnabledCheck = Check("Enable autosave");
     readonly Slider autoSaveIntervalSlider = DiscreteSlider(AutoSaveIntervalValues.Length);
@@ -420,6 +420,7 @@ internal sealed class PreferencesWindow : Window
             onlineChecksCheck,
             confirmRemoveDeleteCheck
         }));
+        ToolTip.SetTip(onlineChecksCheck, LaunchStatisticsPresentation.SettingToolTip);
         panel.Children.Add(Section("Autosave and recovery", new Control[]
         {
             autoSaveEnabledCheck,

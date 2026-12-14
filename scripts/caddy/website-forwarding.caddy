@@ -1,6 +1,13 @@
 # Import the snippet outside site blocks, then replace the site's plain proxy with:
 # import ftitc_website_forwarding 127.0.0.1:5000
 (ftitc_website_forwarding) {
+	@usage_path path /api/usage/launch /api/usage/launch/
+	log_skip @usage_path
+	@usage_worker {
+		method POST
+		path /api/usage/launch
+		expression `{env.FTITC_WEBSITE_PROXY_SECRET}.matches('^[a-f0-9]{64}$') && {http.request.header.Proxy-Authorization} == 'Bearer ' + {env.FTITC_WEBSITE_PROXY_SECRET}`
+	}
 	@website_proxy {
 		path /api/registration /api/registration/activate /api/registration/status /api/viewer/token /api/interpretation/status /api/interpretation/generate
 		# Header placeholders join repeated values with commas; these checks reject duplicates.
@@ -13,6 +20,21 @@
 	@website_claim `{http.request.header.Proxy-Authorization} != '' || {http.request.header.X-FTITC-Visitor-IP} != ''`
 
 	route {
+		handle @usage_worker {
+			reverse_proxy {args[0]} {
+				header_up -X-Forwarded-For
+				header_up -Proxy-Authorization
+				header_up -X-FTITC-Visitor-IP
+				header_up -CF-Connecting-IP
+				header_up -CF-Connecting-IPv6
+				header_up -True-Client-IP
+				header_up -X-Real-IP
+				header_up -Forwarded
+			}
+		}
+		handle @usage_path {
+			respond 403
+		}
 		handle @website_proxy {
 			vars website_visitor_ip {http.request.header.X-FTITC-Visitor-IP}
 			reverse_proxy {args[0]} {

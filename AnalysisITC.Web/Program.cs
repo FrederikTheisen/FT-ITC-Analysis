@@ -219,10 +219,30 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
 builder.Services.AddSingleton<ViewerDocumentReader>();
 builder.Services.AddSingleton<ViewerUploadAdmission>();
 builder.Services.AddSingleton(TimeProvider.System);
+var desktopUsage = builder.Configuration.GetSection("DesktopUsage").Get<DesktopUsageOptions>() ?? new();
+if (desktopUsage.Enabled)
+{
+    builder.Services.AddSingleton(services =>
+        new DesktopUsageStore(desktopUsage.DatabasePath, services.GetRequiredService<TimeProvider>()));
+    builder.Services.AddHostedService<DesktopUsageFinalizer>();
+}
 builder.Services.Configure<FormOptions>(options => options.MultipartBodyLengthLimit = MaxUploadBytes + 1024 * 1024);
 builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = MaxUploadBytes + 1024 * 1024);
 
 var app = builder.Build();
+
+if (args.Length > 0 && args[0] == "desktop-usage")
+{
+    if (!desktopUsage.Enabled)
+    {
+        Console.Error.WriteLine("Desktop usage collection is disabled.");
+        Environment.ExitCode = 1;
+        return;
+    }
+    Environment.ExitCode = await DesktopUsageCommands.RunAsync(args.Skip(1).ToArray(),
+        app.Services.GetRequiredService<DesktopUsageStore>(), Console.Out, Console.Error);
+    return;
+}
 
 if (args.Length > 0 && InterpretationAdminCommands.IsCommandMode(args[0]))
 {
@@ -270,6 +290,9 @@ app.UseStaticFiles(new StaticFileOptions
 });
 app.UseRateLimiter();
 app.UseAntiforgery();
+
+if (desktopUsage.Enabled)
+    app.MapPost("/api/usage/launch", DesktopUsageEndpoint.ReceiveAsync);
 
 // These diagnostics are deliberately loopback-only. Caddy adds forwarded headers to public
 // requests, so requiring their absence keeps the endpoint inaccessible through the public site.

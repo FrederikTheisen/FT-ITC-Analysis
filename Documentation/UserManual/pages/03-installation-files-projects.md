@@ -109,7 +109,9 @@ Saving after removal makes the removal part of the saved project. Use **Save As.
 
 Processing, fitting, saving, recovery, export, and printing run locally. Optional automated interpretation in **Analysis Report** sends the selected report evidence, question, and context to an online service when you request generation. See [Analysis Report](09-figures-printing-export.md#analysis-report) for details.
 
-If **Check for updates and online resources on launch** is enabled, the application checks for release and citation updates; it does not upload experiment data. Disable this setting to prevent launch-time checks; it does not control automated interpretation requests. A failed or disabled check does not prevent local processing, fitting, or saving.
+**Check for updates and report launches at startup** controls release and citation checks and a launch count sent to the FT-ITC server. You can turn this off in Preferences. Local analysis works offline, and automated interpretation has its own controls.
+
+Each count contains a random installation ID, the desktop platform and the displayed FT-ITC version. The ID stays in your local user profile across upgrades. The server uses a keyed digest of the ID to count installations and follow version adoption. It keeps installation-level day records for up to 30 days and the latest version and platform for each installation in the current calendar month until the month closes. Historical reports contain aggregate counts.
 
 ### Online data flow and retention
 

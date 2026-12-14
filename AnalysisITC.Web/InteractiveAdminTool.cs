@@ -15,6 +15,7 @@ public sealed class InteractiveAdminTool
     const string DefaultExportDirectory = "/home/logexports";
     readonly OperatorCodeRegistry registry;
     readonly InterpretationUsageStore usage;
+    readonly DesktopUsageStore? desktopUsage;
     readonly GenerationPresetRegistry presets;
     readonly InterpretationQuotaService quotas;
     readonly InterpretationServiceAvailability availability;
@@ -44,6 +45,7 @@ public sealed class InteractiveAdminTool
     {
         registry = services.GetRequiredService<OperatorCodeRegistry>();
         usage = services.GetRequiredService<InterpretationUsageStore>();
+        desktopUsage = services.GetService<DesktopUsageStore>();
         registrations = services.GetService<SelfRegistrationStore>();
         presets = services.GetRequiredService<GenerationPresetRegistry>();
         quotas = services.GetRequiredService<InterpretationQuotaService>();
@@ -665,15 +667,66 @@ public sealed class InteractiveAdminTool
             output.WriteLine(); output.WriteLine("Logs");
             switch (SelectMenu("logs", true,
                 new("list", "List"), new("show", "Show"), new("summary", "Summary"),
-                new("export", "Export"), new("back", "Back")))
+                new("export", "Export"), new("desktop", "Desktop usage"), new("back", "Back")))
             {
                 case "list": ListLogs(); Pause(); break;
                 case "show": ShowLog(); Pause(); break;
                 case "summary": Summary(); Pause(); break;
                 case "export": Export(); Pause(); break;
+                case "desktop": DesktopUsageMenu(); break;
                 case "back": case null: return;
             }
             if (cancelRequested) return;
+        }
+    }
+
+    void DesktopUsageMenu()
+    {
+        if (desktopUsage is null) { output.WriteLine("Desktop usage collection is disabled or unavailable."); Pause(); return; }
+        while (true)
+        {
+            var choice = SelectMenu("desktop-usage", true,
+                new("7d", "Last 7 days"), new("30d", "Last 30 days"),
+                new("week", "Archived week"), new("month", "Archived month"),
+                new("all", "All time"), new("csv", "Export date-range CSV"), new("back", "Back"));
+            if (choice is null or "back") return;
+            if (choice == "csv")
+            {
+                var from = PromptDate("Start date (Europe/Copenhagen)"); if (from is null) continue;
+                var to = PromptDate("End date (Europe/Copenhagen)"); if (to is null) continue;
+                var path = Prompt("Absolute CSV output path"); if (path is null) continue;
+                try
+                {
+                    if (!Path.IsPathFullyQualified(path)) throw new ArgumentException("Enter an absolute path.");
+                    var csv = DesktopUsageCommands.RenderCsv(desktopUsage.ReadReportSnapshot(), from.Value, to.Value);
+                    using (var stream = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                    using (var writer = new StreamWriter(stream, new System.Text.UTF8Encoding(false)))
+                        writer.Write(csv);
+                    output.WriteLine($"Wrote {path}");
+                }
+                catch (Exception ex) { output.WriteLine("Desktop usage export failed: " + Safe(ex)); }
+                Pause(); continue;
+            }
+            var date = choice is "week" or "month" ? PromptDate("Date in archived period (Europe/Copenhagen)") : null;
+            if (choice is "week" or "month" && date is null) continue;
+            try
+            {
+                var snapshot = desktopUsage.ReadReportSnapshot();
+                output.WriteLine(DesktopUsageCommands.RenderSummary(snapshot, choice, date ?? snapshot.AsOfDate, snapshot.AsOfDate));
+            }
+            catch (Exception ex) { output.WriteLine("Desktop usage report unavailable: " + Safe(ex)); }
+            Pause();
+        }
+    }
+
+    DateOnly? PromptDate(string label)
+    {
+        while (true)
+        {
+            var text = Prompt(label, DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, ResolveTimeZone("Europe/Copenhagen")).DateTime).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+            if (text is null) return null;
+            if (DateOnly.TryParseExact(text, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date)) return date;
+            output.WriteLine("Enter a date as YYYY-MM-DD.");
         }
     }
 

@@ -85,6 +85,8 @@ namespace AnalysisITC
             MinimumIonSpanField.ToolTip = ElectrostaticsAnalysisAvailability.MinimumSpanToolTip;
             Set(IncludeBufferCheck, state.IncludeBufferInIonicStrengthCalc);
             Set(OnlineChecksCheck, state.PerformOnlineChecksOnLaunch);
+            OnlineChecksCheck.Title = LaunchStatisticsPresentation.SettingLabel;
+            OnlineChecksCheck.ToolTip = LaunchStatisticsPresentation.SettingToolTip;
             Set(ConfirmDeleteCheck, state.ConfirmRemoveDelete);
             ReportAuthorField.StringValue = state.UserName ?? "";
             ReportAuthorField.ToolTip = TraceabilityPresentation.UserNameToolTip;

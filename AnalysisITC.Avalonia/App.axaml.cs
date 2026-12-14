@@ -15,6 +15,7 @@ using AnalysisITC.Platform.Avalonia;
 using AnalysisITC.Avalonia.Styling;
 using AnalysisITC.Core.Application;
 using AnalysisITC.Core.Presentation;
+using AnalysisITC.Core.Utilities;
 
 namespace AnalysisITC.Avalonia;
 
@@ -71,6 +72,13 @@ public partial class App : Application
     {
         if (startupSequenceStarted) return;
         startupSequenceStarted = true;
+
+        var platform = OperatingSystem.IsMacOS() ? "macos-avalonia"
+            : OperatingSystem.IsWindows() ? "windows-avalonia"
+            : OperatingSystem.IsLinux() ? "linux-avalonia" : string.Empty;
+        LaunchStatistics.CheckInBackground(platform);
+        AppVersion.CheckForUpdatesInBackground();
+        _ = CitationManager.TryFetchOnlineCitation();
 
         var continued = await startupCoordinator.InitializeAsync(
             async () => !TraceabilityPresentation.ShouldConfirmAtStartup(

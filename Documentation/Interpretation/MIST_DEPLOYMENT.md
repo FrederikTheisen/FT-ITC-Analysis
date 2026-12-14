@@ -33,6 +33,8 @@ restoring an old database or an executable that overwrites charges is not a safe
 rollback. Keep generation paused until the chosen executable can read and preserve
 the complete current ledger, then repeat health checks.
 
+For desktop launch counts, collection settings, and graph exports, see the [desktop usage guide](DESKTOP_USAGE.md).
+
 ## Deployment record — 2026-11-04
 
 MIST Web and the standalone status-email runtime were updated to version 1.5.1

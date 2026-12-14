@@ -165,3 +165,13 @@ restart. A mismatch fails closed with 403, so plan a brief registration maintena
 window; this candidate intentionally has no dual-secret rotation mechanism.
 Remove superseded credentials only after both sides are verified. No registration
 registry, ledger, application credentials or scientific data change is required.
+
+## Desktop launch statistics
+
+The website Worker forwards only POST requests to `/api/usage/launch` with the
+content type, body and protected proxy credential. Caddy verifies that credential,
+suppresses access logging on this route, and strips visitor address headers before
+sending the body to MIST. Check the effective Cloudflare request logging, Logpush,
+Caddy configuration and any host-level request capture before enabling collection.
+The Worker and Caddy forwarding tests use local fixtures. See the
+[MIST desktop usage guide](../../Documentation/Interpretation/DESKTOP_USAGE.md).

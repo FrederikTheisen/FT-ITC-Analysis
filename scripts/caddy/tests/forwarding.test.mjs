@@ -191,6 +191,19 @@ test('real Worker and Caddy carry native visitor identity end to end without exp
     return realFetch(main.url + parsed.pathname + parsed.search, { ...options, ...(options.body ? { duplex: 'half' } : {}) });
   };
   try {
+    const usagePayload = JSON.stringify({ installationId: '4d66169a-ea9a-4a2b-89a6-6326e19bc741', platform: 'linux-avalonia', version: '1.5.2' });
+    const usageResponse = await worker.fetch(new Request('https://ft-itc.org/api/usage/launch', {
+      method: 'POST', headers: { 'CF-Connecting-IP': visitor, Cookie: 'tracking=fixture', 'Content-Type': 'application/json' },
+      body: usagePayload
+    }), { FTITC_WEBSITE_PROXY_SECRET: secret });
+    assert.equal(usageResponse.status, 200);
+    const launch = await usageResponse.json();
+    assert.equal(launch.method, 'POST');
+    assert.equal(launch.body, usagePayload);
+    assert.equal(launch.headers.cookie, undefined);
+    assert.equal(launch.headers['x-forwarded-for'], undefined);
+    checkStripped(launch.headers);
+
     const payload = readFileSync(new URL('../../../AnalysisITC.Web/Diagnostics/daily-interpretation-probe.json', import.meta.url), 'utf8');
     assert.ok(Buffer.byteLength(payload) <= 4096);
     for (const route of ['/api/registration/status', '/api/interpretation/status', '/api/interpretation/generate']) {
@@ -215,4 +228,18 @@ test('real Worker and Caddy carry native visitor identity end to end without exp
       }
     }
   } finally { globalThis.fetch = previous; }
+});
+
+test('desktop usage omits visitor identity from requests and Caddy access logs', async () => {
+  const path = '/api/usage/launch';
+  const reply = await send(path, { ...assertion(), 'CF-Connecting-IP': visitor, 'True-Client-IP': visitor }, main, 'POST');
+  assert.equal(reply.status, 200);
+  const result = await reply.json();
+  checkStripped(result.headers);
+  assert.equal(result.headers['x-forwarded-for'], undefined);
+  assert.equal(result.headers['true-client-ip'], undefined);
+  assert.equal(result.body, '{"fixture":true}');
+  assert.equal((await send(path, {}, main, 'POST')).status, 403);
+  assert.equal((await send(path, assertion(), main, 'GET')).status, 403);
+  assert.equal(main.logs.split('\n').some(line => line.includes('http.log.access') && line.includes(path)), false);
 });

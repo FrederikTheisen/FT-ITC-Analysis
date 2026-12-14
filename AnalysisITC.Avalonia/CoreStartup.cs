@@ -31,7 +31,6 @@ namespace AnalysisITC.Avalonia
             CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("en-US");
             // Background threads (report building and export) must format numbers like the UI thread.
             CultureInfo.DefaultThreadCurrentCulture = CultureInfo.GetCultureInfo("en-US");
-            _ = CitationManager.TryFetchOnlineCitation();
         }
     }
 }

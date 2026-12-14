@@ -587,3 +587,5 @@ Edit experiment attributes in experiment details to supply metadata for derived 
 In Preferences, **Apply** saves only edited settings and preserves untouched settings changed elsewhere while the window was open. **Restore Defaults** stages all built-in values, including the 20,000 optimizer iteration limit. Choose **Apply** to save staged changes or **Cancel** to discard them.
 
 Saving a project or applying Preferences preserves the solver and uncertainty choices in the Analysis inspector. Their saved defaults are loaded at application startup or through **Restore defaults** in Analysis; that action also clears stored analysis inputs and **Unlock parameters**.
+
+**Check for updates and report launches at startup** enables release and citation checks and sends FT-ITC a count with your installation’s random ID, desktop platform and app version. Turn this off in Preferences to disable the checks and launch count.

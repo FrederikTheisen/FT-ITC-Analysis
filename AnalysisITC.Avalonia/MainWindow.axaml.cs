@@ -163,7 +163,6 @@ public partial class MainWindow : Window
         UpdateDocumentStatus();
         UpdateSelection(null);
         SetStatus("Ready");
-        AppVersion.CheckForUpdatesInBackground();
     }
 
     protected override void OnClosing(WindowClosingEventArgs e)
